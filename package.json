@@ -22,7 +22,8 @@
     "test": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json",
     "ci": "pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test --run && pnpm run build",
-    "prepare": "test -d .git && git config core.hooksPath .githooks && simple-git-hooks || true"
+    "prepare": "test -d .git && git config core.hooksPath .githooks && simple-git-hooks || true",
+    "postinstall": "install-electron"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
