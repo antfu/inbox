@@ -575,7 +575,7 @@ defineExpose({ focusSearch })
             v-for="tab in row"
             :key="tab.id"
             type="button"
-            class="text-[11px] font-medium py-1 border-0 rounded-md flex flex-auto min-w-0 cursor-pointer transition-colors items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
+            class="text-[11px] font-medium border-0 rounded-md flex flex-auto h-5.5 min-w-0 cursor-pointer transition-colors items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
             :class="[
               showFilterTabLabels ? 'px-1.5 gap-1' : 'px-0.75 gap-0.5',
               activeTab === tab.id
@@ -620,7 +620,7 @@ defineExpose({ focusSearch })
             v-for="option in row"
             :key="option.id"
             type="button"
-            class="text-[11px] font-medium py-1 border-0 rounded-md flex flex-auto min-w-0 cursor-pointer transition-colors items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
+            class="text-[11px] font-medium border-0 rounded-md flex flex-auto h-5.5 min-w-0 cursor-pointer transition-colors items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
             :class="[
               showSubjectLabels ? 'px-1.5 gap-1' : 'px-0.75 gap-0.5',
               subjectType === option.id
