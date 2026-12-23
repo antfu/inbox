@@ -566,7 +566,7 @@ function formatRuleSummary(rule: CustomRule): string {
                   @click="emit('openExternal', updateState.downloadUrl)"
                 >
                   <span class="i-lucide-download text-xs" aria-hidden="true" />
-                  <span>Download DMG</span>
+                  <span>Download installer</span>
                 </button>
 
                 <button

@@ -7,21 +7,29 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release-macos:
-    name: Build and Release macOS
-    runs-on: macos-latest
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: mac
+            runner: macos-latest
+          - platform: win
+            runner: windows-latest
+          - platform: linux
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -36,51 +44,21 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify and build
-        run: pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test --run && pnpm run build
+        if: runner.os == 'macOS'
+        run: pnpm run ci
 
-      - name: Generate release notes
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_name }}
-          NOTES_FILE: ${{ runner.temp }}/release-notes.md
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-        run: |
-          pnpm dlx changelogithub --to "$TAG_NAME" --github "$GITHUB_REPOSITORY" --output "$NOTES_FILE"
-          if [ -z "${CSC_LINK:-}" ]; then
-            cat <<'EOF' >> "$NOTES_FILE"
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
 
-          > [!NOTE]
-          > **macOS Gatekeeper notice:** This release is ad-hoc signed (not notarized with an Apple Developer ID). If macOS blocks opening **Inbox** after downloading from a browser, drag it to `/Applications` and run:
-          > ```bash
-          > xattr -cr /Applications/Inbox.app
-          > ```
-          EOF
-          fi
-
-      - name: Prepare draft GitHub Release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_name }}
-          NOTES_FILE: ${{ runner.temp }}/release-notes.md
-        run: |
-          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES_FILE"
-          else
-            args=(--draft --title "$TAG_NAME" --notes-file "$NOTES_FILE")
-            if [[ "$TAG_NAME" == *-* ]]; then
-              args+=(--prerelease)
-            fi
-            gh release create "$TAG_NAME" --repo "$GITHUB_REPOSITORY" "${args[@]}"
-          fi
+      - name: Package Windows and Linux artifacts
+        if: runner.os != 'macOS'
+        run: pnpm run dist:${{ matrix.platform }}
 
       - name: Package macOS artifacts
+        if: runner.os == 'macOS'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -117,32 +95,127 @@ jobs:
             fi
           fi
 
-          publish_mode="never"
-          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            publish_mode="always"
-          fi
-
-          pnpm exec electron-builder "${builder_args[@]}" --publish "${publish_mode}"
+          pnpm exec electron-builder "${builder_args[@]}" --publish never
 
           codesign --verify --deep --strict --verbose=2 release/mac-arm64/Inbox.app
           codesign --verify --deep --strict --verbose=2 release/mac/Inbox.app
 
-      - name: Publish GitHub Release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_name }}
-        run: gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
-
-      - name: Upload macOS artifacts
-        if: github.event_name == 'workflow_dispatch'
+      - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: macos-artifacts-${{ github.run_id }}
+          name: inbox-${{ matrix.platform }}
           if-no-files-found: error
           path: |
             release/*.dmg
             release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
             release/*.blockmap
-            release/latest-mac.yml
+            release/latest*.yml
+
+  validate:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: inbox-*
+          path: release
+          merge-multiple: true
+
+      - name: Check release assets
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "v$version" = "$GITHUB_REF_NAME"
+          fi
+          cd release
+          prefix="Inbox-$version"
+          for file in "$prefix"-{x64,arm64}.{dmg,zip,dmg.blockmap,zip.blockmap} \
+            "$prefix"-win-{x64,arm64}.{exe,exe.blockmap} \
+            "$prefix"-linux-{x86_64,arm64}.AppImage \
+            "$prefix"-linux-{amd64,arm64}.deb \
+            "$prefix"-linux-{x86_64,aarch64}.rpm \
+            latest{,-mac,-linux,-linux-arm64}.yml; do
+            test -s "$file" || { echo "Missing $file"; exit 1; }
+          done
+          for arch in x64 arm64; do
+            grep -Fq "$prefix-win-$arch.exe" latest.yml
+          done
+
+  publish:
+    needs: validate
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: inbox-*
+          path: release
+          merge-multiple: true
+
+      - name: Generate release notes
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+        run: |
+          pnpm dlx changelogithub --to "$TAG_NAME" --github "$GITHUB_REPOSITORY" --output "$NOTES_FILE"
+          if [ -z "${CSC_LINK:-}" ]; then
+            cat <<'EOF' >> "$NOTES_FILE"
+
+          > [!NOTE]
+          > **macOS Gatekeeper notice:** This release is ad-hoc signed (not notarized with an Apple Developer ID). If macOS blocks opening **Inbox** after downloading from a browser, drag it to `/Applications` and run:
+          > ```bash
+          > xattr -cr /Applications/Inbox.app
+          > ```
+          EOF
+          fi
+
+      - name: Prepare draft GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+        run: |
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+            gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES_FILE"
+          else
+            args=(--draft --title "$TAG_NAME" --notes-file "$NOTES_FILE")
+            if [[ "$TAG_NAME" == *-* ]]; then
+              args+=(--prerelease)
+            fi
+            gh release create "$TAG_NAME" --repo "$GITHUB_REPOSITORY" "${args[@]}"
+          fi
+
+      - name: Upload and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG_NAME" release/* --clobber
+          gh release edit "$TAG_NAME" --draft=false

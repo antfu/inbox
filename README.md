@@ -25,7 +25,15 @@ Instead of rebuilding the GitHub UI, **Inbox** pairs a focused, keyboard-first n
 
 ## Installation
 
-Download the latest macOS `.dmg` (`arm64` for Apple Silicon or `x64` for Intel) from [GitHub Releases](https://github.com/antfu/inbox/releases) and drag **Inbox** into your Applications folder.
+Choose an installer for your CPU (`x64` or `arm64`) from [GitHub Releases](https://github.com/antfu/inbox/releases).
+
+| Platform | Installation |
+| --- | --- |
+| macOS | Open the DMG and drag Inbox into Applications. Choose arm64 for Apple Silicon or x64 for Intel. |
+| Windows | Run the EXE for your CPU architecture. |
+| Linux | Make the AppImage executable, or install the DEB or RPM with your distribution's package manager. |
+
+Windows EXE, Linux AppImage and signed macOS ZIP updates support differential downloads when possible. DEB and RPM updates download the full package and may require administrator privileges.
 
 > [!NOTE]
 > If a release is built without an Apple Developer ID certificate (ad-hoc signed, not notarized), macOS Gatekeeper may block opening **Inbox** after downloading from a browser. Remove the quarantine attribute once after copying it to `/Applications`:
@@ -56,8 +64,10 @@ pnpm dev
 ### Quality Gates & Packaging
 
 ```bash
-pnpm ci       # lint, typecheck, knip, unit tests, and production build
-pnpm dist     # build macOS .dmg & .zip via electron-builder
+pnpm ci         # lint, typecheck, knip, unit tests, and production build
+pnpm dist:mac   # macOS DMG and ZIP (also pnpm dist)
+pnpm dist:win   # Windows EXE
+pnpm dist:linux # Linux AppImage, DEB and RPM (requires rpm)
 ```
 
 ## Release

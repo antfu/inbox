@@ -32,10 +32,11 @@ function makeJsonResponse(
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllEnvs()
 })
 
 describe('updateService', () => {
-  it('runs packaged autoUpdater lifecycle: idle -> checking -> available -> downloading -> downloaded -> install', async () => {
+  it.each(['darwin', 'win32', 'linux'] as const)('runs the packaged update lifecycle on %s', async (platform) => {
     const fakeUpdater = new FakeAutoUpdater()
     fakeUpdater.checkForUpdates.mockResolvedValue({
       updateInfo: {
@@ -53,7 +54,7 @@ describe('updateService', () => {
     const service = new UpdateService({
       currentVersion: '0.1.0',
       isPackaged: true,
-      platform: 'darwin',
+      platform,
       arch: 'arm64',
       loadAutoUpdater: async () => fakeUpdater,
       onStateChange: state => states.push(state),
@@ -222,6 +223,34 @@ describe('updateService', () => {
       downloadUrl: 'https://github.com/antfu/inbox/releases/download/v0.2.0/Inbox-0.2.0-arm64.dmg',
     })
     expect(afterUnsignedDownload.error).toContain('unsigned')
+  })
+
+  it.each([
+    ['win32', 'Inbox-0.2.0-win-arm64.exe'],
+    ['linux', 'Inbox-0.2.0-linux-arm64.AppImage'],
+  ] as const)('offers a matching installer when the %s updater is unavailable', async (platform, name) => {
+    if (platform === 'linux')
+      vi.stubEnv('APPIMAGE', '/tmp/Inbox.AppImage')
+    const url = `https://github.com/antfu/inbox/releases/download/v0.2.0/${name}`
+    const service = new UpdateService({
+      currentVersion: '0.1.0',
+      isPackaged: true,
+      platform,
+      arch: 'arm64',
+      loadAutoUpdater: async () => null,
+      fetchFn: async () => makeJsonResponse({
+        tag_name: 'v0.2.0',
+        assets: [
+          { name, browser_download_url: url },
+        ],
+      }),
+    })
+
+    expect(await service.checkForUpdates()).toMatchObject({
+      status: 'available',
+      canAutoInstall: false,
+      downloadUrl: url,
+    })
   })
 
   it('keeps background check errors silent while surfacing manual check errors', async () => {

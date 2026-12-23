@@ -8,6 +8,7 @@ import {
   isNewerVersion,
   isUnsignedMacUpdateError,
   normalizeVersion,
+  pickInstallerAsset,
   pickMacDmgAsset,
 } from './update'
 
@@ -133,5 +134,30 @@ describe('buildReleaseTagUrl, formatReleaseNotes, and createInitialUpdateState',
       currentVersion: '0.1.0',
       canAutoInstall: false,
     })
+  })
+})
+
+describe('pickInstallerAsset', () => {
+  const assets = [
+    'win-arm64.exe.blockmap',
+    'win-x64.exe.blockmap',
+    'win-x64.exe',
+    'win-arm64.exe',
+    'linux-arm64.AppImage',
+    'linux-amd64.deb',
+    'linux-aarch64.rpm',
+  ].map(name => makeAsset(`Inbox-1.0.0-${name}`))
+
+  it('selects the Windows EXE for the current architecture and skips blockmaps', () => {
+    expect(pickInstallerAsset(assets, 'win32', 'x64', null)).toBe(assets[2])
+    expect(pickInstallerAsset(assets, 'win32', 'arm64', null)).toBe(assets[3])
+  })
+
+  it('preserves the Linux package type and architecture', () => {
+    expect(pickInstallerAsset(assets, 'linux', 'arm64', 'AppImage')).toBe(assets[4])
+    expect(pickInstallerAsset(assets, 'linux', 'x64', 'deb')).toBe(assets[5])
+    expect(pickInstallerAsset(assets, 'linux', 'arm64', 'rpm')).toBe(assets[6])
+    expect(pickInstallerAsset(assets, 'linux', 'x64', 'rpm')).toBeNull()
+    expect(pickInstallerAsset(assets, 'linux', 'arm64', null)).toBeNull()
   })
 })
