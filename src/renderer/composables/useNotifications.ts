@@ -418,6 +418,26 @@ export function useNotifications() {
     await window.api.openUrlInPane(url)
   }
 
+  async function openNotificationUrl(url: string): Promise<void> {
+    if (settings.value.openNotificationsIn !== 'system') {
+      await openInBrowserPane(url)
+      return
+    }
+    // Keep the selection (keyboard navigation, mark done) but clear any
+    // built-in page so it does not look like the opened notification.
+    browserState.value = {
+      url: '',
+      title: '',
+      loading: false,
+      transitioning: false,
+      loadError: null,
+      canGoBack: false,
+      canGoForward: false,
+    }
+    await window.api.closeBrowserPage()
+    await window.api.openExternalUrl(url)
+  }
+
   async function closeBrowserPage(): Promise<void> {
     triggerRefreshItem(leaveTracker.leaveCurrent())
     selectedId.value = null
@@ -441,7 +461,7 @@ export function useNotifications() {
     selectedDismissedEntry.value = null
     selectedBrowserRepo.value = null
     focusedRepo.value = item.repoFullName
-    await openInBrowserPane(item.subjectUrl)
+    await openNotificationUrl(item.subjectUrl)
     if (item.unread) {
       rawNotifications.value = rawNotifications.value.map(n => (n.id === item.id
         ? { ...n, unread: false }
@@ -455,7 +475,7 @@ export function useNotifications() {
     selectedId.value = null
     selectedDismissedEntry.value = entry
     selectedBrowserRepo.value = null
-    await openInBrowserPane(entry.subjectUrl)
+    await openNotificationUrl(entry.subjectUrl)
   }
 
   async function openRepoHomepage(repoFullName: string): Promise<void> {

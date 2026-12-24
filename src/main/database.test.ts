@@ -463,4 +463,15 @@ describe('appDatabase', () => {
     merged.rowDisplay.author = false
     expect(db.getSettings().rowDisplay.author).toBe(true)
   })
+
+  it('defaults openNotificationsIn to built-in and persists the system choice', () => {
+    const db = createDb()
+    expect(db.getSettings().openNotificationsIn).toBe('built-in')
+
+    db.setKv('settings', JSON.stringify({ openNotificationsIn: 'system' }))
+    expect(db.getSettings().openNotificationsIn).toBe('system')
+
+    db.setKv('settings', JSON.stringify({ openNotificationsIn: 'elsewhere' }))
+    expect(db.getSettings().openNotificationsIn).toBe('built-in')
+  })
 })
