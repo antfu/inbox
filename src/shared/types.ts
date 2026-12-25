@@ -92,6 +92,8 @@ export type RuleAction = 'markDone' | 'markRead' | 'unsubscribe'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 
+export type OpenNotificationsIn = 'built-in' | 'system'
+
 type GroupingMode = 'flat' | 'repo'
 
 export type FilterTab = 'repos' | 'inbox' | 'unread' | 'participating' | 'mentions' | 'pinned' | 'dismissed'
@@ -239,6 +241,7 @@ export interface AppSettings {
   autoDismissEnabled: boolean
   dryRun: boolean
   theme: ThemeMode
+  openNotificationsIn: OpenNotificationsIn
   grouping: GroupingMode
   hideIssueNumber: boolean
   injectMinimalCss: boolean

@@ -240,6 +240,9 @@ export class AppDatabase {
         resolved = {
           ...DEFAULT_SETTINGS,
           ...parsed,
+          openNotificationsIn: parsed.openNotificationsIn === 'system'
+            ? 'system'
+            : 'built-in',
           showReactions: rowDisplay.reactions,
           rowDisplay,
           presets: {

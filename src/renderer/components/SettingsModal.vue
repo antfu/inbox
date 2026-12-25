@@ -5,6 +5,7 @@ import type {
   CustomRule,
   EnrichedState,
   NotificationReason,
+  OpenNotificationsIn,
   RefinedGitHubExtensionState,
   RefinedGitHubUserscriptSettings,
   RuleAction,
@@ -646,6 +647,30 @@ function formatRuleSummary(rule: CustomRule): string {
                 @change="emit('updateSettings', { injectMinimalCss: ($event.target as HTMLInputElement).checked })"
               >
             </label>
+
+            <div class="pt-1 flex gap-4 items-center justify-between">
+              <div>
+                <div class="text-xs font-medium">
+                  Open notifications in
+                </div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">
+                  Where a notification opens when selected
+                </div>
+              </div>
+              <select
+                aria-label="Open notifications in"
+                :value="settings.openNotificationsIn"
+                class="text-xs text-neutral-800 px-2.5 py-1 outline-none border panel-border rounded-md bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
+                @change="emit('updateSettings', { openNotificationsIn: ($event.target as HTMLSelectElement).value as OpenNotificationsIn })"
+              >
+                <option value="built-in">
+                  Built-in browser
+                </option>
+                <option value="system">
+                  System default browser
+                </option>
+              </select>
+            </div>
 
             <div class="pt-1 flex gap-4 items-center justify-between">
               <div class="text-xs font-medium">
