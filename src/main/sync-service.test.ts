@@ -887,6 +887,7 @@ describe('syncService', () => {
 
   it('updates item state in place when refreshed state does not trigger auto-dismiss', async () => {
     const db = makeDb()
+    const updatedAt = new Date().toISOString()
     const draftPr: NotificationItem = {
       id: 'pr-20',
       repoOwner: 'antfu',
@@ -898,13 +899,13 @@ describe('syncService', () => {
       subjectKind: 'pull_request',
       subjectNumber: 20,
       subjectUrl: 'https://github.com/antfu/unocss/pull/20',
-      updatedAt: '2026-12-22T10:00:00.000Z',
+      updatedAt,
       pinned: false,
       enrichment: {
         state: 'draft',
         participants: [],
         fetchedAt: Date.now(),
-        updatedAt: '2026-12-22T10:00:00.000Z',
+        updatedAt,
       },
     }
     db.replaceNotifications([draftPr])
@@ -2919,6 +2920,108 @@ describe('syncService', () => {
       includeDiffStats: false,
       includeComments: false,
     })
+  })
+
+  it('holds protected opened-repo items from lazy auto-dismiss until the repo is released', async () => {
+    const db = makeDb()
+    const item = makeItem({
+      id: 'protected-1',
+      subjectNumber: 777,
+      reason: 'comment',
+      unread: true,
+    })
+    db.replaceNotifications([item])
+
+    const markDone = vi.fn().mockResolvedValue(undefined)
+    const enrichThreads = vi.fn().mockImplementation(async (targets: NotificationItem[]) => {
+      const map = new Map<string, ThreadEnrichment>()
+      for (const target of targets) {
+        map.set(getEnrichmentCacheKey(target)!, {
+          state: 'merged',
+          fetchedAt: Date.now(),
+          updatedAt: target.updatedAt,
+        })
+      }
+      return map
+    })
+    const gateway: GitHubGateway = {
+      getViewer: vi.fn().mockResolvedValue({ login: 'antfu' }),
+      listAllNotifications: vi.fn().mockResolvedValue({ items: [], throttled: false }),
+      enrichThreads,
+      markRead: vi.fn().mockResolvedValue(undefined),
+      markDone,
+      unsubscribe: vi.fn().mockResolvedValue(undefined),
+    }
+    const service = new SyncService(db, {
+      onNotifications: vi.fn(),
+      onDismissed: vi.fn(),
+      onSyncStatus: vi.fn(),
+      onUnreadCount: vi.fn(),
+    }, { mutationPacingMs: 0 })
+    service.setGateway(gateway)
+    service.stopPolling()
+
+    service.setProtectedNotificationIds(['protected-1'])
+    await service.enrichItems(['protected-1'])
+
+    expect(enrichThreads).toHaveBeenCalledTimes(1)
+    expect(markDone).not.toHaveBeenCalled()
+    expect(db.getNotification('protected-1')?.enrichment?.state).toBe('merged')
+    expect(db.getNotifications().map(i => i.id)).toEqual(['protected-1'])
+
+    service.setProtectedNotificationIds([])
+    await waitForCondition(() => markDone.mock.calls.length > 0)
+
+    expect(markDone).toHaveBeenCalledWith('protected-1')
+    expect(db.getNotifications()).toEqual([])
+    expect(db.getDismissedLog()).toHaveLength(1)
+  })
+
+  it('skips protected items during cached auto-dismiss and dismisses them after release', async () => {
+    const db = makeDb()
+    const item = makeItem({
+      id: 'protected-cached-1',
+      subjectNumber: 778,
+      reason: 'comment',
+      unread: true,
+    })
+    db.setEnrichment(getEnrichmentCacheKey(item)!, {
+      state: 'merged',
+      fetchedAt: Date.now(),
+      updatedAt: item.updatedAt,
+    })
+    db.replaceNotifications([item])
+
+    const markDone = vi.fn().mockResolvedValue(undefined)
+    const gateway: GitHubGateway = {
+      getViewer: vi.fn().mockResolvedValue({ login: 'antfu' }),
+      listAllNotifications: vi.fn().mockResolvedValue({ items: [], throttled: false }),
+      enrichThreads: vi.fn().mockResolvedValue(new Map()),
+      markRead: vi.fn().mockResolvedValue(undefined),
+      markDone,
+      unsubscribe: vi.fn().mockResolvedValue(undefined),
+    }
+    const service = new SyncService(db, {
+      onNotifications: vi.fn(),
+      onDismissed: vi.fn(),
+      onSyncStatus: vi.fn(),
+      onUnreadCount: vi.fn(),
+    }, { mutationPacingMs: 0 })
+    service.setGateway(gateway)
+    service.stopPolling()
+
+    service.setProtectedNotificationIds(['protected-cached-1'])
+    await service.autoDismissCached()
+
+    expect(markDone).not.toHaveBeenCalled()
+    expect(db.getNotifications().map(i => i.id)).toEqual(['protected-cached-1'])
+
+    service.setProtectedNotificationIds([])
+    await waitForCondition(() => markDone.mock.calls.length > 0)
+
+    expect(markDone).toHaveBeenCalledWith('protected-cached-1')
+    expect(db.getNotifications()).toEqual([])
+    expect(db.getDismissedLog()).toHaveLength(1)
   })
 
   it('persists markManyDone IDs, aborts cleanly on RateLimitedError, and suppresses + retries returning IDs on subsequent syncs', async () => {

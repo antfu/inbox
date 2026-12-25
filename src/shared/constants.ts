@@ -133,6 +133,7 @@ export const IPC_CHANNELS = {
   unsubscribe: 'notifications:unsubscribe',
   unsubscribeRepo: 'notifications:unsubscribe-repo',
   togglePin: 'notifications:toggle-pin',
+  setProtectedNotificationIds: 'notifications:set-protected-ids',
   showNotificationContextMenu: 'context-menu:notification',
   showRepoContextMenu: 'context-menu:repo',
   clearDismissedLog: 'notifications:clear-dismissed-log',

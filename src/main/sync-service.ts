@@ -457,6 +457,7 @@ interface SyncPipelineHost {
   waitMutationTurn: () => Promise<void>
   executeRuleAction: (id: string, action: RuleAction) => Promise<boolean>
   setInFlightItems: (items: NotificationItem[]) => void
+  isAutoDismissProtected: (id: string) => boolean
   emitNotifications: (items: NotificationItem[], alreadySorted?: boolean) => void
   emitDismissed: (entries: DismissedEntry[]) => void
   emitStatus: (patch: Partial<SyncStatus>) => void
@@ -1058,6 +1059,14 @@ class SyncPipeline {
     }
   }
 
+  private resolveAutoDismissMatch(id: string, match: RuleMatch | null, dryRun: boolean): RuleMatch | null {
+    if (dryRun || !match)
+      return match
+    return this.host.isAutoDismissProtected(id)
+      ? null
+      : match
+  }
+
   private evaluateAndEnqueueItem(
     item: NotificationItem,
     skippedEnrichment: boolean,
@@ -1066,7 +1075,8 @@ class SyncPipeline {
     if (this.host.syncRemovedIds.has(item.id))
       return
 
-    const { match, dryRun } = this.evaluateItem(item, skippedEnrichment, Date.now(), collectionMatches)
+    const { match: rawMatch, dryRun } = this.evaluateItem(item, skippedEnrichment, Date.now(), collectionMatches)
+    const match = this.resolveAutoDismissMatch(item.id, rawMatch, dryRun)
     if (!match || dryRun) {
       this.applyNonDismissOutcome(item, match, dryRun)
       return
@@ -1091,7 +1101,8 @@ class SyncPipeline {
         return
 
       const now = Date.now()
-      const { match, dryRun } = this.evaluateItem(latest, skippedEnrichment, now)
+      const { match: rawMatch, dryRun } = this.evaluateItem(latest, skippedEnrichment, now)
+      const match = this.resolveAutoDismissMatch(itemId, rawMatch, dryRun)
       if (!match || dryRun) {
         this.applyNonDismissOutcome(latest, match, dryRun)
         return
@@ -1232,6 +1243,8 @@ export class SyncService {
   private syncRefreshedEnrichment = new Map<string, ThreadEnrichment>()
   private enrichingIds = new Set<string>()
   private refreshingIds = new Set<string>()
+  private protectedNotificationIds = new Set<string>()
+  private releasedProtectedNotificationIds = new Set<string>()
   private pendingRefreshIds = new Set<string>()
   private lastRefreshedAt = new Map<string, number>()
   private readonly mutationPacer: MutationPacer
@@ -1462,6 +1475,7 @@ export class SyncService {
       setInFlightItems: (items) => {
         this.inFlightItems = items
       },
+      isAutoDismissProtected: id => this.protectedNotificationIds.has(id),
       emitNotifications: (items, alreadySorted) => this.emitNotifications(items, alreadySorted),
       emitDismissed: entries => this.events.onDismissed(entries),
       emitStatus: patch => this.emitStatus(patch),
@@ -2019,6 +2033,8 @@ export class SyncService {
   ): Promise<void> {
     if (this.syncing && this.syncRemovedIds.has(updatedItem.id))
       return
+    if (this.protectedNotificationIds.has(updatedItem.id))
+      return
 
     const succeeded = await this.executeRuleAction(updatedItem.id, match.action)
     if (!succeeded)
@@ -2074,6 +2090,14 @@ export class SyncService {
     }
   }
 
+  private suppressProtectedMatch(id: string, match: RuleMatch | null, dryRun: boolean): RuleMatch | null {
+    if (dryRun || !match)
+      return match
+    return this.protectedNotificationIds.has(id)
+      ? null
+      : match
+  }
+
   private async applyEnrichedResults(
     gateway: GitHubGateway,
     targets: NotificationItem[],
@@ -2108,7 +2132,8 @@ export class SyncService {
       if (!updatedItem)
         continue
 
-      const match = evaluateNotificationRules(updatedItem, settings, customRules, now)
+      const rawMatch = evaluateNotificationRules(updatedItem, settings, customRules, now)
+      const match = this.suppressProtectedMatch(updatedItem.id, rawMatch, settings.dryRun)
       if (!match || (match.action === 'markRead' && !updatedItem.unread)) {
         toPersist.push({ ...updatedItem, dryRunMatch: undefined })
       }
@@ -2299,8 +2324,9 @@ export class SyncService {
       ?? ctx.collectionMatches.supersededReleases?.get(current.id)
       ?? ctx.collectionMatches.outdatedCi?.get(current.id)
       ?? null
-    const match = rawMatch && !(rawMatch.action === 'markRead' && !current.unread)
-      ? rawMatch
+    const ruleMatch = this.suppressProtectedMatch(current.id, rawMatch, ctx.settings.dryRun)
+    const match = ruleMatch && !(ruleMatch.action === 'markRead' && !current.unread)
+      ? ruleMatch
       : null
 
     const nextDryRunMatch = match && ctx.settings.dryRun
@@ -2351,6 +2377,74 @@ export class SyncService {
     }
   }
 
+  setProtectedNotificationIds(ids: string[]): void {
+    const next = new Set(ids.filter(id => typeof id === 'string' && id.length > 0))
+    const released: string[] = []
+    for (const id of this.protectedNotificationIds) {
+      if (!next.has(id))
+        released.push(id)
+    }
+    for (const id of next)
+      this.releasedProtectedNotificationIds.delete(id)
+    this.protectedNotificationIds = next
+    for (const id of released)
+      this.releasedProtectedNotificationIds.add(id)
+    if (released.length > 0 || this.releasedProtectedNotificationIds.size > 0)
+      this.flushReleasedProtectedNotificationIds()
+  }
+
+  private flushReleasedProtectedNotificationIds(): void {
+    const ready: string[] = []
+    for (const id of this.releasedProtectedNotificationIds) {
+      if (this.protectedNotificationIds.has(id)) {
+        this.releasedProtectedNotificationIds.delete(id)
+        continue
+      }
+      if (this.enrichingIds.has(id) || this.refreshingIds.has(id))
+        continue
+      ready.push(id)
+      this.releasedProtectedNotificationIds.delete(id)
+    }
+    if (ready.length > 0)
+      void this.processReleasedProtectedNotificationIds(ready).catch(() => {})
+  }
+
+  private async processReleasedProtectedNotificationIds(ids: string[]): Promise<void> {
+    const gateway = this.gateway
+    if (!gateway || ids.length === 0 || this.getActiveRateLimitedUntil(Date.now()) !== null)
+      return
+    const settings = this.db.getSettings()
+    if (!settings.autoDismissEnabled)
+      return
+
+    const now = Date.now()
+    const enrichOptions = rowDisplayToEnrichOptions(settings.rowDisplay)
+    const readyForRuleEval: NotificationItem[] = []
+    const candidates: Array<{ item: NotificationItem, cacheKey: string }> = []
+    const seenIds = new Set<string>()
+
+    for (const id of ids) {
+      if (seenIds.has(id) || this.protectedNotificationIds.has(id))
+        continue
+      seenIds.add(id)
+      const item = this.getNotificationById(id)
+      if (!item)
+        continue
+      const cacheKey = getEnrichmentCacheKey(item)
+      if (cacheKey && !shouldSkipApprovalFetch(item, settings, now))
+        candidates.push({ item, cacheKey })
+      else
+        readyForRuleEval.push(item)
+    }
+
+    if (candidates.length > 0) {
+      this.splitLazyCandidatesByCache(candidates, readyForRuleEval, enrichOptions, now)
+    }
+
+    if (readyForRuleEval.length > 0)
+      await this.evaluateCachedLazyTargets(gateway, readyForRuleEval, now)
+  }
+
   async enrichItems(ids: string[]): Promise<void> {
     const gateway = this.gateway
     const now = Date.now()
@@ -2381,6 +2475,7 @@ export class SyncService {
     finally {
       for (const id of trackedIds)
         this.enrichingIds.delete(id)
+      this.flushReleasedProtectedNotificationIds()
     }
   }
 
@@ -2501,6 +2596,7 @@ export class SyncService {
     finally {
       for (const id of targetIds)
         this.refreshingIds.delete(id)
+      this.flushReleasedProtectedNotificationIds()
     }
   }
 

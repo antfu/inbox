@@ -81,6 +81,7 @@ export function useNotifications() {
   const selectedDismissedEntry = shallowRef<DismissedEntry | null>(null)
   const selectedBrowserRepo = shallowRef<string | null>(null)
   const selectedRepo = shallowRef<string | null>(null)
+  const protectedItemIds = shallowRef<ReadonlySet<string>>(new Set())
   const focusedRepo = shallowRef<string | null>(null)
   const sidebarWidth = shallowRef(360)
   const ready = shallowRef(false)
@@ -95,7 +96,13 @@ export function useNotifications() {
   }
 
   const notifications = computed<NotificationItem[]>(() => {
-    return applyOptimisticRules(rawNotifications.value, settings.value, customRules.value)
+    return applyOptimisticRules(
+      rawNotifications.value,
+      settings.value,
+      customRules.value,
+      Date.now(),
+      protectedItemIds.value,
+    )
   })
 
   const rawNotificationsById = computed<Map<string, NotificationItem>>(() => {
@@ -138,6 +145,28 @@ export function useNotifications() {
       }
     }
     void window.api.enrichItems(pending).catch(() => {})
+  }
+
+  function setProtectedItemIds(ids: Iterable<string>): void {
+    const next = new Set(ids)
+    const previous = protectedItemIds.value
+    let unchanged = previous.size === next.size
+    if (unchanged) {
+      for (const id of next) {
+        if (!previous.has(id)) {
+          unchanged = false
+          break
+        }
+      }
+    }
+    if (unchanged)
+      return
+    protectedItemIds.value = next
+    void window.api.setProtectedNotificationIds(Array.from(next)).catch(() => {})
+  }
+
+  function clearProtectedItemIds(): void {
+    setProtectedItemIds([])
   }
 
   function collectPendingOptimisticIdsForRepo(repoFullName: string): string[] {
@@ -295,6 +324,11 @@ export function useNotifications() {
       selectedRepo.value = null
   })
 
+  watch(selectedRepo, (repo) => {
+    if (!repo)
+      clearProtectedItemIds()
+  })
+
   watch([activeTab, subjectType], () => {
     triggerRefreshItem(leaveTracker.leaveCurrent())
   })
@@ -386,6 +420,12 @@ export function useNotifications() {
     if (selectedNotification.value && selectedNotification.value.repoFullName !== repoFullName)
       triggerRefreshItem(leaveTracker.leaveCurrent())
     focusedRepo.value = repoFullName
+    const visibleRepoIds = new Set<string>()
+    for (const item of notifications.value) {
+      if (item.repoFullName === repoFullName)
+        visibleRepoIds.add(item.id)
+    }
+    setProtectedItemIds(visibleRepoIds)
     selectedRepo.value = repoFullName
     const pendingIds = collectPendingOptimisticIdsForRepo(repoFullName)
     if (pendingIds.length > 0)
@@ -619,6 +659,7 @@ export function useNotifications() {
   let disposed = false
 
   onMounted(async () => {
+    void window.api.setProtectedNotificationIds([]).catch(() => {})
     const live = new Set<string>()
 
     unsubscribers.push(
@@ -699,6 +740,8 @@ export function useNotifications() {
 
   onBeforeUnmount(() => {
     disposed = true
+    protectedItemIds.value = new Set()
+    void window.api.setProtectedNotificationIds([]).catch(() => {})
     for (const off of unsubscribers)
       off()
   })
