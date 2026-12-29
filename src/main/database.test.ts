@@ -523,4 +523,33 @@ describe('appDatabase', () => {
     db.setKv('settings', '{not-valid-json')
     expect(db.getSettings().dryRun).toBe(true)
   })
+
+  it('defaults fallbackBrowser to null and persists/normalizes on read and write', () => {
+    const db = createDb()
+    expect(db.getSettings().fallbackBrowser).toBeNull()
+
+    db.setKv('settings', JSON.stringify({ fallbackBrowser: '  com.google.Chrome  ' }))
+    expect(db.getSettings().fallbackBrowser).toBe('com.google.Chrome')
+
+    db.setKv('settings', JSON.stringify({ fallbackBrowser: '   ' }))
+    expect(db.getSettings().fallbackBrowser).toBeNull()
+
+    db.setKv('settings', JSON.stringify({ fallbackBrowser: 123 }))
+    expect(db.getSettings().fallbackBrowser).toBeNull()
+
+    const withChrome = applySettingsPatch(db.getSettings(), { fallbackBrowser: 'com.google.Chrome' })
+    expect(withChrome.fallbackBrowser).toBe('com.google.Chrome')
+
+    const preserved = applySettingsPatch(withChrome, { dryRun: true })
+    expect(preserved.fallbackBrowser).toBe('com.google.Chrome')
+
+    const cleared = applySettingsPatch(withChrome, { fallbackBrowser: '   ' })
+    expect(cleared.fallbackBrowser).toBeNull()
+
+    db.saveSettings({ ...withChrome, fallbackBrowser: '  com.apple.Safari  ' })
+    expect(db.getSettings().fallbackBrowser).toBe('com.apple.Safari')
+
+    db.saveSettings({ ...withChrome, fallbackBrowser: '' })
+    expect(db.getSettings().fallbackBrowser).toBeNull()
+  })
 })

@@ -3,11 +3,13 @@ import type { AuthStatus } from '../shared/types'
 import process from 'node:process'
 import { app, BrowserWindow, Menu, session } from 'electron'
 import { APP_TITLE, IPC_CHANNELS } from '../shared/constants'
+import { classifyIncomingUrl, extractIncomingUrlFromArgv } from '../shared/url'
 import { loadAppIcon } from './app-icon'
 import { configureAppDataDir, migrateLegacyDatabaseIfNeeded } from './app-paths'
 import { AuthManager, maskToken } from './auth'
 import { GITHUB_PARTITION } from './browser-navigation'
-import { AppDatabase } from './database'
+import { AppDatabase, applySettingsPatch } from './database'
+import { DefaultAppService } from './default-app'
 import { createApplicationMenuTemplate } from './devtools'
 import { ForgesGitHubClient } from './github-client'
 import { registerIpcHandlers } from './ipc'
@@ -27,8 +29,11 @@ let syncService: SyncService | null = null
 let summaryService: SummaryService | null = null
 let updateService: UpdateService | null = null
 let refinedGitHubExtensionService: RefinedGitHubExtensionService | null = null
+let defaultAppService: DefaultAppService | null = null
 let currentClient: ForgesGitHubClient | null = null
 let ipcRegistered = false
+let rendererReady = false
+const pendingIncomingUrls: string[] = []
 let currentAuthStatus: AuthStatus = {
   configured: false,
   source: 'none',
@@ -61,7 +66,77 @@ function updateDockBadge(unreadCount: number): void {
   }
 }
 
-function createWindow(database: AppDatabase, service: SyncService): WindowManager {
+function focusMainWindow(): void {
+  if (windowManager?.mainWindow && !windowManager.mainWindow.isDestroyed()) {
+    if (windowManager.mainWindow.isMinimized())
+      windowManager.mainWindow.restore()
+    windowManager.mainWindow.focus()
+  }
+}
+
+function flushEarlyFallbackUrls(): void {
+  if (!defaultAppService || pendingIncomingUrls.length === 0)
+    return
+  const remaining: string[] = []
+  while (pendingIncomingUrls.length > 0) {
+    const rawUrl = pendingIncomingUrls.shift()!
+    const route = classifyIncomingUrl(rawUrl)
+    if (route.action === 'open-fallback')
+      void defaultAppService.openInFallbackBrowser(route.url)
+    else if (route.action === 'open-in-inbox')
+      remaining.push(rawUrl)
+  }
+  pendingIncomingUrls.push(...remaining)
+}
+
+function flushPendingIncomingUrls(): void {
+  if (!defaultAppService || pendingIncomingUrls.length === 0)
+    return
+  const queued = pendingIncomingUrls.splice(0, pendingIncomingUrls.length)
+  for (const rawUrl of queued)
+    handleIncomingUrl(rawUrl)
+}
+
+async function openExternalGitHubUrlInApp(url: string): Promise<void> {
+  if (!windowManager || windowManager.mainWindow.isDestroyed()) {
+    if (db && syncService && defaultAppService) {
+      rendererReady = false
+      pendingIncomingUrls.push(url)
+      windowManager = createWindow(db, syncService, defaultAppService)
+      await windowManager.loadRenderer()
+      rendererReady = true
+      flushPendingIncomingUrls()
+      return
+    }
+    pendingIncomingUrls.push(url)
+    return
+  }
+
+  if (!rendererReady) {
+    pendingIncomingUrls.push(url)
+    return
+  }
+
+  focusMainWindow()
+  sendToRenderer(IPC_CHANNELS.eventExternalGitHubUrlOpened, url)
+  windowManager.openUrl(url)
+}
+
+function handleIncomingUrl(rawUrl: string): void {
+  if (!defaultAppService) {
+    pendingIncomingUrls.push(rawUrl)
+    return
+  }
+  void defaultAppService.routeIncomingUrl(rawUrl, (url) => {
+    void openExternalGitHubUrlInApp(url)
+  })
+}
+
+function createWindow(
+  database: AppDatabase,
+  service: SyncService,
+  defaultApp: DefaultAppService,
+): WindowManager {
   const settings = database.getSettings()
   const layout = database.getWindowLayout()
 
@@ -76,8 +151,10 @@ function createWindow(database: AppDatabase, service: SyncService): WindowManage
       onTrafficLightsChanged: visible => sendToRenderer(IPC_CHANNELS.eventTrafficLightsChanged, visible),
       onShortcutMarkDone: () => sendToRenderer(IPC_CHANNELS.eventShortcutMarkDone),
       onShortcutOpenSettings: () => openSettings(),
+      onOpenExternalUrl: url => void defaultApp.openExternalUrl(url),
       onWindowFocus: () => {
         void service.syncOnFocus()
+        void defaultApp.refreshState()
       },
       onWindowBlur: () => {
         void service.flushPendingRefreshes()
@@ -90,6 +167,7 @@ function createWindow(database: AppDatabase, service: SyncService): WindowManage
   )
 
   manager.mainWindow.on('closed', () => {
+    rendererReady = false
     refinedGitHubExtensionService?.closeOptionsWindow()
   })
 
@@ -104,6 +182,20 @@ async function bootstrap(): Promise<void> {
 
   const database = db
   const auth = new AuthManager(database)
+
+  if (!defaultAppService) {
+    defaultAppService = new DefaultAppService({
+      getFallbackBrowser: () => database.getSettings().fallbackBrowser,
+      setFallbackBrowser: (browserId) => {
+        const next = applySettingsPatch(database.getSettings(), { fallbackBrowser: browserId })
+        database.saveSettings(next)
+      },
+      onStateChange: state => sendToRenderer(IPC_CHANNELS.eventDefaultAppStateChanged, state),
+    })
+    defaultAppService.ensureDeepLinkProtocolRegistered()
+  }
+
+  flushEarlyFallbackUrls()
 
   if (!syncService) {
     syncService = new SyncService(database, {
@@ -130,10 +222,14 @@ async function bootstrap(): Promise<void> {
   }
 
   if (!refinedGitHubExtensionService) {
+    const defaultApp = defaultAppService
     refinedGitHubExtensionService = new RefinedGitHubExtensionService({
       userDataDir: app.getPath('userData'),
       getSession: () => session.fromPartition(GITHUB_PARTITION),
-      createOptionsWindow: createRefinedGitHubOptionsWindow,
+      createOptionsWindow: extensionId => createRefinedGitHubOptionsWindow(
+        extensionId,
+        url => void defaultApp.openExternalUrl(url),
+      ),
       onStateChange: state => sendToRenderer(IPC_CHANNELS.eventRefinedGitHubExtensionState, state),
     })
   }
@@ -142,7 +238,9 @@ async function bootstrap(): Promise<void> {
   const summaries = summaryService
   const updater = updateService
   const extensionService = refinedGitHubExtensionService
-  windowManager = createWindow(database, service)
+  const defaultApp = defaultAppService
+  rendererReady = false
+  windowManager = createWindow(database, service, defaultApp)
 
   // Non-blocking startup install/load of Refined GitHub into persist:github
   void extensionService.syncEnabled(database.getSettings().refinedGitHubExtension)
@@ -207,6 +305,7 @@ async function bootstrap(): Promise<void> {
       summaryService: summaries,
       updateService: updater,
       refinedGitHubExtensionService: extensionService,
+      defaultAppService: defaultApp,
       getWindowManager: () => windowManager!,
       refreshAuthAndGateway,
       getAuthStatus: () => ({ ...currentAuthStatus }),
@@ -230,6 +329,8 @@ async function bootstrap(): Promise<void> {
 
   await refreshAuthAndGateway()
   await windowManager.loadRenderer()
+  rendererReady = true
+  flushPendingIncomingUrls()
   updater.start()
 
   const cachedUnread = database.getNotifications().filter(item => item.unread).length
@@ -245,12 +346,22 @@ if (!gotSingleInstanceLock) {
   app.quit()
 }
 else {
-  app.on('second-instance', () => {
-    if (windowManager?.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-      if (windowManager.mainWindow.isMinimized())
-        windowManager.mainWindow.restore()
-      windowManager.mainWindow.focus()
+  const initialArgvUrl = extractIncomingUrlFromArgv(process.argv)
+  if (initialArgvUrl)
+    pendingIncomingUrls.push(initialArgvUrl)
+
+  app.on('open-url', (event, url) => {
+    event.preventDefault()
+    handleIncomingUrl(url)
+  })
+
+  app.on('second-instance', (_event, argv) => {
+    const incomingUrl = extractIncomingUrlFromArgv(argv)
+    if (incomingUrl) {
+      handleIncomingUrl(incomingUrl)
+      return
     }
+    focusMainWindow()
   })
 
   void app.whenReady().then(async () => {
@@ -263,9 +374,13 @@ else {
     await bootstrap()
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0 && db && syncService) {
-        windowManager = createWindow(db, syncService)
-        void windowManager.loadRenderer()
+      if (BrowserWindow.getAllWindows().length === 0 && db && syncService && defaultAppService) {
+        rendererReady = false
+        windowManager = createWindow(db, syncService, defaultAppService)
+        void windowManager.loadRenderer().then(() => {
+          rendererReady = true
+          flushPendingIncomingUrls()
+        })
       }
     })
   })

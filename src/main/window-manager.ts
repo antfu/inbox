@@ -2,7 +2,7 @@
 import type { BrowserBounds, BrowserPaneState, HoverPreviewAnchor, NotificationItem, RefinedGitHubUserscriptSettings, ThemeMode, ThreadSummary, WindowLayoutState } from '../shared/types'
 import { join } from 'node:path'
 import process from 'node:process'
-import { BrowserWindow, clipboard, Menu, nativeTheme, session, shell, WebContentsView } from 'electron'
+import { BrowserWindow, clipboard, Menu, nativeTheme, session, WebContentsView } from 'electron'
 import { APP_TITLE, MINIMAL_GITHUB_CSS } from '../shared/constants'
 import { isGitHubUrl } from '../shared/url'
 import { loadAppIcon } from './app-icon'
@@ -29,6 +29,7 @@ export interface WindowManagerCallbacks {
   onTrafficLightsChanged: (visible: boolean) => void
   onShortcutMarkDone: () => void
   onShortcutOpenSettings: () => void
+  onOpenExternalUrl: (url: string) => void
   onWindowFocus: () => void
   onWindowBlur?: () => void
   onWindowResize: (width: number, height: number) => void
@@ -193,7 +194,7 @@ export class WindowManager {
       }
 
       if (decision.action === 'open-external')
-        void shell.openExternal(decision.url)
+        this.callbacks.onOpenExternalUrl(decision.url)
 
       return { action: 'deny' }
     })
@@ -214,7 +215,7 @@ export class WindowManager {
 
       if (decision === 'open-external') {
         details.preventDefault()
-        void shell.openExternal(details.url)
+        this.callbacks.onOpenExternalUrl(details.url)
       }
     })
 
@@ -426,7 +427,7 @@ export class WindowManager {
       const template = createContextMenuTemplate(params, {
         copyLink: url => clipboard.writeText(url),
         openExternal: (url) => {
-          void shell.openExternal(url)
+          this.callbacks.onOpenExternalUrl(url)
         },
         inspectElement: (x, y) => {
           this.inspectWebContentsElement(wc, x, y, detachDevTools)

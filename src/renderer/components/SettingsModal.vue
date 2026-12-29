@@ -3,6 +3,7 @@ import type {
   AppSettings,
   AuthStatus,
   CustomRule,
+  DefaultAppState,
   EnrichedState,
   NotificationReason,
   OpenNotificationsIn,
@@ -32,6 +33,8 @@ interface Props {
   updateState: UpdateState
   refinedGithubExtensionState: RefinedGitHubExtensionState
   initialSection?: SettingsSection
+  defaultAppState: DefaultAppState | null
+  defaultAppBusy: boolean
 }
 
 interface Emits {
@@ -46,6 +49,9 @@ interface Emits {
   (e: 'installUpdate'): void
   (e: 'reinstallRefinedGithubExtension'): void
   (e: 'openRefinedGithubOptions'): void
+  (e: 'registerDefaultGithubApp'): void
+  (e: 'restoreFallbackBrowser'): void
+  (e: 'refreshDefaultApp'): void
 }
 
 const props = defineProps<Props>()
@@ -163,6 +169,63 @@ const downloadProgressLabel = computed(() => {
     return ''
   const toMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   return `${toMb(progress.transferred)} / ${toMb(progress.total)}`
+})
+
+const defaultAppBadge = computed<{ label: string, className: string }>(() => {
+  const state = props.defaultAppState
+  if (!state) {
+    return {
+      label: 'Checking…',
+      className: 'bg-neutral-500/12 text-neutral-600 dark:text-neutral-300',
+    }
+  }
+  if (state.isDefaultForHttp) {
+    return {
+      label: 'Registered',
+      className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    }
+  }
+  if (!state.isPackaged && state.platform !== 'win32') {
+    return {
+      label: 'Packaged build only',
+      className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    }
+  }
+  return {
+    label: 'Not registered',
+    className: 'bg-neutral-500/12 text-neutral-600 dark:text-neutral-300',
+  }
+})
+
+const selectedFallbackBrowser = computed(() => {
+  return props.settings.fallbackBrowser ?? props.defaultAppState?.fallbackBrowser ?? ''
+})
+
+const fallbackBrowserOptions = computed(() => {
+  const installed = props.defaultAppState?.installedBrowsers ?? []
+  const selected = selectedFallbackBrowser.value
+  if (selected && !installed.some(browser => browser.id === selected)) {
+    return [
+      ...installed,
+      { id: selected, name: selected },
+    ]
+  }
+  return installed
+})
+
+const fallbackBrowserLabel = computed(() => {
+  const selected = selectedFallbackBrowser.value
+  if (!selected)
+    return 'default browser'
+  const match = fallbackBrowserOptions.value.find(browser => browser.id === selected)
+  return match?.name ?? selected
+})
+
+const canClickRegisterDefaultApp = computed(() => {
+  const state = props.defaultAppState
+  if (!state || props.defaultAppBusy)
+    return false
+  return state.isPackaged || state.platform === 'win32'
 })
 
 const newRule = ref<{
@@ -696,6 +759,108 @@ function formatRuleSummary(rule: CustomRule): string {
                 </option>
               </select>
             </div>
+          </section>
+
+          <section class="p-4 border panel-border rounded-lg space-y-3">
+            <div class="flex gap-2 items-center justify-between">
+              <h3 class="text-xs text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
+                Default App for GitHub
+              </h3>
+              <span
+                role="status"
+                aria-live="polite"
+                class="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                :class="defaultAppBadge.className"
+              >
+                {{ defaultAppBadge.label }}
+              </span>
+            </div>
+
+            <p class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
+              Sets Inbox as your system default browser; GitHub links open in Inbox and all other links forward to your fallback browser.
+            </p>
+
+            <div class="pt-1 flex gap-4 items-center justify-between">
+              <div>
+                <div class="text-xs font-medium">
+                  Fallback browser
+                </div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">
+                  Opens non-GitHub links and OAuth sign-in flows
+                </div>
+              </div>
+              <select
+                aria-label="Fallback browser"
+                :value="selectedFallbackBrowser"
+                :disabled="fallbackBrowserOptions.length === 0"
+                class="text-xs text-neutral-800 px-2.5 py-1 outline-none border panel-border rounded-md bg-white max-w-52 dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-sky-500/70"
+                @change="emit('updateSettings', { fallbackBrowser: ($event.target as HTMLSelectElement).value || null })"
+              >
+                <option v-if="fallbackBrowserOptions.length === 0" value="">
+                  No browsers detected
+                </option>
+                <option
+                  v-for="browser in fallbackBrowserOptions"
+                  :key="browser.id"
+                  :value="browser.id"
+                >
+                  {{ browser.name }}
+                </option>
+              </select>
+            </div>
+
+            <p
+              v-if="defaultAppState?.error"
+              role="alert"
+              class="text-[11px] text-red-600 m-0 dark:text-red-400"
+            >
+              {{ defaultAppState.error }}
+            </p>
+            <p
+              v-else-if="defaultAppState?.message"
+              role="status"
+              aria-live="polite"
+              class="text-[11px] text-sky-700 m-0 dark:text-sky-400"
+            >
+              {{ defaultAppState.message }}
+            </p>
+
+            <div class="flex flex-wrap gap-2 items-center">
+              <button
+                type="button"
+                class="text-xs text-white font-medium px-3 py-1.25 border-0 rounded-md bg-neutral-900 inline-flex gap-1.5 cursor-pointer items-center dark:text-neutral-900 focus-visible:outline-none dark:bg-neutral-100 disabled:opacity-40 hover:opacity-90 disabled:cursor-default focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-900"
+                :disabled="!canClickRegisterDefaultApp"
+                @click="emit('registerDefaultGithubApp')"
+              >
+                <span class="i-lucide-globe text-xs" aria-hidden="true" />
+                <span>Register as default app for GitHub</span>
+              </button>
+
+              <button
+                v-if="defaultAppState?.isDefaultForHttp"
+                type="button"
+                class="text-xs text-neutral-700 font-medium px-2.5 py-1.25 border panel-border rounded-md bg-white inline-flex gap-1.5 cursor-pointer items-center dark:text-neutral-200 focus-visible:outline-none dark:bg-neutral-800 hover:bg-neutral-100 disabled:opacity-45 disabled:cursor-default focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:bg-neutral-700"
+                :disabled="defaultAppBusy"
+                @click="emit('restoreFallbackBrowser')"
+              >
+                <span class="i-lucide-rotate-ccw text-xs" aria-hidden="true" />
+                <span>Restore {{ fallbackBrowserLabel }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="text-xs text-neutral-700 font-medium px-2.5 py-1.25 border panel-border rounded-md bg-white inline-flex gap-1.5 cursor-pointer items-center dark:text-neutral-200 focus-visible:outline-none dark:bg-neutral-800 hover:bg-neutral-100 disabled:opacity-45 disabled:cursor-default focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:bg-neutral-700"
+                :disabled="defaultAppBusy"
+                @click="emit('refreshDefaultApp')"
+              >
+                <span class="i-lucide-refresh-cw text-xs" aria-hidden="true" />
+                <span>Re-check</span>
+              </button>
+            </div>
+
+            <p class="text-[11px] text-neutral-600 m-0 dark:text-neutral-400">
+              Deep links via <code>antfu-inbox://open?url=…</code> also work directly with URL routers like Velja, Finicky, and OpenIn.
+            </p>
           </section>
         </div>
 

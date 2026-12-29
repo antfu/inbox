@@ -1,13 +1,10 @@
 // @env node
 import type { OptionsWindowLike } from './refined-github-extension'
-import { BrowserWindow, clipboard, Menu, nativeTheme, shell } from 'electron'
+import { BrowserWindow, clipboard, Menu, nativeTheme } from 'electron'
+import { isHttpUrl } from '../shared/url'
 import { loadAppIcon } from './app-icon'
 import { GITHUB_PARTITION } from './browser-navigation'
 import { createContextMenuTemplate } from './devtools'
-
-function isHttpUrl(url: string): boolean {
-  return url.startsWith('https://') || url.startsWith('http://')
-}
 
 function isSameExtensionUrl(url: string, extensionId: string): boolean {
   return url.startsWith(`chrome-extension://${extensionId}/`)
@@ -27,7 +24,11 @@ function createOptionsWebPreferences(): Electron.WebPreferences {
   }
 }
 
-function attachExtensionWindowHandlers(win: BrowserWindow, extensionId: string): void {
+function attachExtensionWindowHandlers(
+  win: BrowserWindow,
+  extensionId: string,
+  openExternal: (url: string) => void,
+): void {
   const wc = win.webContents
 
   wc.on('context-menu', (_event, params) => {
@@ -36,7 +37,7 @@ function attachExtensionWindowHandlers(win: BrowserWindow, extensionId: string):
     const template = createContextMenuTemplate(params, {
       copyLink: url => clipboard.writeText(url),
       openExternal: (url) => {
-        void shell.openExternal(url)
+        openExternal(url)
       },
       inspectElement: (x, y) => {
         if (!wc.isDestroyed())
@@ -48,7 +49,7 @@ function attachExtensionWindowHandlers(win: BrowserWindow, extensionId: string):
 
   wc.setWindowOpenHandler(({ url }) => {
     if (isHttpUrl(url)) {
-      void shell.openExternal(url)
+      openExternal(url)
       return { action: 'deny' }
     }
     if (isSameExtensionUrl(url, extensionId)) {
@@ -71,7 +72,7 @@ function attachExtensionWindowHandlers(win: BrowserWindow, extensionId: string):
   })
 
   wc.on('did-create-window', (childWindow) => {
-    attachExtensionWindowHandlers(childWindow, extensionId)
+    attachExtensionWindowHandlers(childWindow, extensionId, openExternal)
   })
 
   wc.on('will-navigate', (details) => {
@@ -79,7 +80,7 @@ function attachExtensionWindowHandlers(win: BrowserWindow, extensionId: string):
       return
     details.preventDefault()
     if (isHttpUrl(details.url))
-      void shell.openExternal(details.url)
+      openExternal(details.url)
   })
 
   const onThemeUpdated = (): void => {
@@ -92,7 +93,10 @@ function attachExtensionWindowHandlers(win: BrowserWindow, extensionId: string):
   })
 }
 
-export function createRefinedGitHubOptionsWindow(extensionId: string): OptionsWindowLike {
+export function createRefinedGitHubOptionsWindow(
+  extensionId: string,
+  openExternal: (url: string) => void,
+): OptionsWindowLike {
   const win = new BrowserWindow({
     width: 720,
     height: 780,
@@ -105,6 +109,6 @@ export function createRefinedGitHubOptionsWindow(extensionId: string): OptionsWi
     webPreferences: createOptionsWebPreferences(),
   })
 
-  attachExtensionWindowHandlers(win, extensionId)
+  attachExtensionWindowHandlers(win, extensionId, openExternal)
   return win
 }
