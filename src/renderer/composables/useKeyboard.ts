@@ -13,6 +13,7 @@ export interface KeyboardNavigationOptions {
   repoGroups: ComputedRef<RepoGroup[]>
   highlightedRepo: ComputedRef<string | null>
   onSelect: (item: NotificationItem) => void
+  onOpen: (item: NotificationItem) => void
   onFocusRepo: (repoFullName: string) => void
   onOpenRepo: (repoFullName: string) => void
   onBackToRepos: () => void
@@ -24,14 +25,33 @@ export interface KeyboardNavigationOptions {
   onCloseModal: () => void
 }
 
+type KeyboardEventLike = Pick<
+  KeyboardEvent,
+  'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'target' | 'defaultPrevented' | 'preventDefault'
+>
+
 function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement))
+  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement))
     return false
   const tag = target.tagName
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
 }
 
-function isMarkDoneChord(event: KeyboardEvent): boolean {
+function isInteractiveElement(target: EventTarget | null): boolean {
+  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement))
+    return false
+  return target.closest('button, a, summary, [role="button"], [role="link"]') !== null
+}
+
+function blurStaleNotificationRowFocus(targetId: string): void {
+  if (typeof document === 'undefined' || typeof HTMLElement === 'undefined')
+    return
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.dataset.notificationId && active.dataset.notificationId !== targetId)
+    active.blur()
+}
+
+function isMarkDoneChord(event: KeyboardEventLike): boolean {
   return event.altKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyX'
 }
 
@@ -46,8 +66,10 @@ function moveSelection(options: KeyboardNavigationOptions, delta: -1 | 1): void 
     ? Math.min(list.length - 1, currentIndex + 1)
     : Math.max(0, currentIndex - 1)
   const target = list[nextIndex]
-  if (target)
+  if (target) {
+    blurStaleNotificationRowFocus(target.id)
     options.onSelect(target)
+  }
 }
 
 function moveRepoSelection(options: KeyboardNavigationOptions, delta: -1 | 1): void {
@@ -67,7 +89,7 @@ function moveRepoSelection(options: KeyboardNavigationOptions, delta: -1 | 1): v
     options.onFocusRepo(target.repoFullName)
 }
 
-function handleRepoListKey(event: KeyboardEvent, options: KeyboardNavigationOptions): void {
+function handleRepoListKey(event: KeyboardEventLike, options: KeyboardNavigationOptions): void {
   if (event.key === 'j' || event.key === 'ArrowDown') {
     event.preventDefault()
     moveRepoSelection(options, 1)
@@ -93,7 +115,21 @@ function handleRepoListKey(event: KeyboardEvent, options: KeyboardNavigationOpti
   }
 }
 
-function handleSingleKey(event: KeyboardEvent, options: KeyboardNavigationOptions): void {
+function openSelectedItem(
+  event: KeyboardEventLike,
+  options: KeyboardNavigationOptions,
+  activeId: string,
+): void {
+  if (event.defaultPrevented || isInteractiveElement(event.target))
+    return
+  const target = options.items.value.find(item => item.id === activeId)
+  if (!target)
+    return
+  event.preventDefault()
+  options.onOpen(target)
+}
+
+function handleSingleKey(event: KeyboardEventLike, options: KeyboardNavigationOptions): void {
   const activeId = options.selectedId.value
   if ((event.key === 'Escape' || event.key === 'ArrowLeft') && options.canGoBackToRepos.value) {
     event.preventDefault()
@@ -106,6 +142,9 @@ function handleSingleKey(event: KeyboardEvent, options: KeyboardNavigationOption
   else if (event.key === 'k' || event.key === 'ArrowUp') {
     event.preventDefault()
     moveSelection(options, -1)
+  }
+  else if (event.key === 'Enter' && activeId) {
+    openSelectedItem(event, options, activeId)
   }
   else if ((event.key === 'e' || event.key === 'x') && activeId) {
     event.preventDefault()
@@ -129,8 +168,8 @@ function handleSingleKey(event: KeyboardEvent, options: KeyboardNavigationOption
   }
 }
 
-export function useKeyboard(options: KeyboardNavigationOptions): void {
-  function handleKeyDown(event: KeyboardEvent): void {
+export function createKeyboardHandler(options: KeyboardNavigationOptions): (event: KeyboardEventLike) => void {
+  return function handleKeyDown(event: KeyboardEventLike): void {
     if (event.key === 'Escape' && options.isModalOpen.value) {
       event.preventDefault()
       options.onCloseModal()
@@ -157,6 +196,10 @@ export function useKeyboard(options: KeyboardNavigationOptions): void {
 
     handleSingleKey(event, options)
   }
+}
+
+export function useKeyboard(options: KeyboardNavigationOptions): void {
+  const handleKeyDown = createKeyboardHandler(options)
 
   onMounted(() => {
     window.addEventListener('keydown', handleKeyDown)

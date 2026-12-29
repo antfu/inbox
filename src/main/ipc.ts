@@ -22,9 +22,8 @@ import type { WindowManager } from './window-manager'
 import { clipboard, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/constants'
 import { getSummaryCacheKey } from '../shared/hover-preview'
-import { mergeRefinedGitHubUserscriptSettings } from '../shared/refined-github-userscript'
-import { mergeRowDisplaySettings } from '../shared/row-display'
 import { createItemContextMenuTemplate, createRepoContextMenuTemplate } from './context-menus'
+import { applySettingsPatch } from './database'
 
 export interface IpcDependencies {
   db: AppDatabase
@@ -198,34 +197,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.updateSettings, (_event, partial: Partial<AppSettings>): AppSettings => {
-    const current = db.getSettings()
-    const nextRowDisplay = partial.rowDisplay !== undefined || partial.showReactions !== undefined
-      ? mergeRowDisplaySettings({
-          ...current.rowDisplay,
-          ...(partial.showReactions !== undefined
-            ? { reactions: partial.showReactions }
-            : undefined),
-          ...partial.rowDisplay,
-        })
-      : current.rowDisplay
-    const next: AppSettings = {
-      ...current,
-      ...partial,
-      showReactions: nextRowDisplay.reactions,
-      rowDisplay: nextRowDisplay,
-      presets: partial.presets
-        ? {
-            ...current.presets,
-            ...partial.presets,
-          }
-        : current.presets,
-      refinedGitHubUserscript: partial.refinedGitHubUserscript
-        ? mergeRefinedGitHubUserscriptSettings({
-            ...current.refinedGitHubUserscript,
-            ...partial.refinedGitHubUserscript,
-          })
-        : current.refinedGitHubUserscript,
-    }
+    const next = applySettingsPatch(db.getSettings(), partial)
     db.saveSettings(next)
 
     const windowManager = getWindowManager()

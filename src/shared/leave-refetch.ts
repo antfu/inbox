@@ -1,4 +1,4 @@
-import type { BrowserPaneState, NotificationItem, SubjectKind } from './types'
+import type { BrowserPaneState, NotificationItem, OpenNotificationsIn, SubjectKind } from './types'
 import { extractWorkflowRunRef } from './url'
 
 export const ITEM_VIEW_DWELL_MS = 800
@@ -223,6 +223,18 @@ export function doesBrowserRouteMatchItem(
   if (!activeItem || !browserState?.url)
     return false
   return isUrlForNotificationItem(browserState.url, activeItem)
+}
+
+export function canMarkSelectedItemDone(
+  openNotificationsIn: OpenNotificationsIn,
+  browserState: Pick<BrowserPaneState, 'url'> | null | undefined,
+  activeItem: NotificationRouteTarget | null | undefined,
+): boolean {
+  if (!activeItem)
+    return false
+  if (openNotificationsIn === 'system' && !browserState?.url)
+    return true
+  return doesBrowserRouteMatchItem(browserState, activeItem)
 }
 
 function isUrlMatchingSession(rawUrl: string, session: ActiveViewSession): boolean {

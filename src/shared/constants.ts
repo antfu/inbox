@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoDismissEnabled: true,
   dryRun: false,
   theme: 'system',
+  openNotificationsIn: 'built-in',
   grouping: 'repo',
   hideIssueNumber: true,
   injectMinimalCss: true,

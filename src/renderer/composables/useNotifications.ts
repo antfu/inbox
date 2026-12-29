@@ -26,10 +26,20 @@ import {
   matchesSubjectType,
   resolveRepoAvatarUrl,
 } from '../../shared/filter'
-import { doesBrowserRouteMatchItem, LeaveRefetchTracker } from '../../shared/leave-refetch'
+import { canMarkSelectedItemDone, LeaveRefetchTracker } from '../../shared/leave-refetch'
 import { applyOptimisticRules } from '../../shared/optimistic-rules'
 import { getRowDisplaySignature } from '../../shared/row-display'
 import { createInitialUpdateState } from '../../shared/update'
+
+const EMPTY_BROWSER_STATE: BrowserPaneState = {
+  url: '',
+  title: '',
+  loading: false,
+  transitioning: false,
+  loadError: null,
+  canGoBack: false,
+  canGoForward: false,
+}
 
 function detectMacPlatform(): boolean {
   if (typeof navigator === 'undefined')
@@ -60,15 +70,7 @@ export function useNotifications() {
     status: 'disabled',
     enabled: DEFAULT_SETTINGS.refinedGitHubExtension,
   })
-  const browserState = shallowRef<BrowserPaneState>({
-    url: '',
-    title: '',
-    loading: false,
-    transitioning: false,
-    loadError: null,
-    canGoBack: false,
-    canGoForward: false,
-  })
+  const browserState = shallowRef<BrowserPaneState>({ ...EMPTY_BROWSER_STATE })
   const resolvedTheme = shallowRef<'light' | 'dark'>('light')
   const lastKnownSystemTheme = shallowRef<'light' | 'dark' | null>(null)
   const defaultHasTrafficLights = detectMacPlatform()
@@ -273,6 +275,14 @@ export function useNotifications() {
     return notificationsById.value.get(selectedId.value) ?? null
   })
 
+  const canMarkDoneChord = computed<boolean>(() => {
+    return canMarkSelectedItemDone(
+      settings.value.openNotificationsIn,
+      browserState.value,
+      selectedNotification.value,
+    )
+  })
+
   const activeBrowserTarget = computed(() => {
     const item = selectedNotification.value
     if (item) {
@@ -458,30 +468,50 @@ export function useNotifications() {
     await window.api.openUrlInPane(url)
   }
 
+  async function clearBrowserPaneIfOpen(): Promise<void> {
+    if (!browserState.value.url)
+      return
+    browserState.value = { ...EMPTY_BROWSER_STATE }
+    await window.api.closeBrowserPage()
+  }
+
+  async function openNotificationUrl(url: string): Promise<void> {
+    if (settings.value.openNotificationsIn === 'system') {
+      await clearBrowserPaneIfOpen()
+      await window.api.openExternalUrl(url)
+      return
+    }
+    await openInBrowserPane(url)
+  }
+
   async function closeBrowserPage(): Promise<void> {
     triggerRefreshItem(leaveTracker.leaveCurrent())
     selectedId.value = null
     selectedDismissedEntry.value = null
     selectedBrowserRepo.value = null
-    browserState.value = {
-      url: '',
-      title: '',
-      loading: false,
-      transitioning: false,
-      loadError: null,
-      canGoBack: false,
-      canGoForward: false,
-    }
+    browserState.value = { ...EMPTY_BROWSER_STATE }
     await window.api.closeBrowserPage()
   }
 
-  async function selectNotification(item: NotificationItem): Promise<void> {
-    triggerRefreshItem(leaveTracker.selectItem(item, browserState.value))
+  async function selectNotification(
+    item: NotificationItem,
+    options: { openExternal?: boolean } = {},
+  ): Promise<void> {
+    const useSystemBrowser = settings.value.openNotificationsIn === 'system'
+    triggerRefreshItem(useSystemBrowser
+      ? leaveTracker.leaveCurrent()
+      : leaveTracker.selectItem(item, browserState.value))
     selectedId.value = item.id
     selectedDismissedEntry.value = null
     selectedBrowserRepo.value = null
     focusedRepo.value = item.repoFullName
-    await openInBrowserPane(item.subjectUrl)
+
+    if (useSystemBrowser && options.openExternal === false) {
+      await clearBrowserPaneIfOpen()
+      return
+    }
+
+    await openNotificationUrl(item.subjectUrl)
     if (item.unread) {
       rawNotifications.value = rawNotifications.value.map(n => (n.id === item.id
         ? { ...n, unread: false }
@@ -495,7 +525,7 @@ export function useNotifications() {
     selectedId.value = null
     selectedDismissedEntry.value = entry
     selectedBrowserRepo.value = null
-    await openInBrowserPane(entry.subjectUrl)
+    await openNotificationUrl(entry.subjectUrl)
   }
 
   async function openRepoHomepage(repoFullName: string): Promise<void> {
@@ -541,7 +571,7 @@ export function useNotifications() {
 
       if (selectedId.value === id) {
         if (nextItem && notificationsById.value.has(nextItem.id))
-          await selectNotification(nextItem)
+          await selectNotification(nextItem, { openExternal: false })
         else
           selectedId.value = null
       }
@@ -694,7 +724,7 @@ export function useNotifications() {
       }),
       window.api.onShortcutMarkDone(() => {
         const item = selectedNotification.value
-        if (item && doesBrowserRouteMatchItem(browserState.value, item))
+        if (item && canMarkDoneChord.value)
           void markDone(item.id, true)
       }),
     )
@@ -764,6 +794,7 @@ export function useNotifications() {
     searchQuery,
     selectedId,
     selectedNotification,
+    canMarkDoneChord,
     activeBrowserTarget,
     sidebarWidth,
     filteredItems,

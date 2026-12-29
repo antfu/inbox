@@ -1,6 +1,7 @@
 import type { BrowserNavigationSnapshot, TrackedNotificationItem } from './leave-refetch'
 import { describe, expect, it } from 'vitest'
 import {
+  canMarkSelectedItemDone,
   doesBrowserRouteMatchItem,
   isEnrichableSubject,
   isUrlForNotificationItem,
@@ -256,6 +257,26 @@ describe('doesBrowserRouteMatchItem', () => {
     expect(doesBrowserRouteMatchItem(makeBrowser({ url: 'https://github.com/login' }), pr)).toBe(false)
     expect(doesBrowserRouteMatchItem(makeBrowser({ url: '' }), pr)).toBe(false)
     expect(doesBrowserRouteMatchItem(makeBrowser({ url: pr.subjectUrl }), null)).toBe(false)
+  })
+})
+
+describe('canMarkSelectedItemDone', () => {
+  it('allows Alt+X in system mode when no embedded page is open, and guards mismatched pages', () => {
+    const pr = makeItem({
+      repoOwner: 'made-in-common',
+      repoName: 'taze',
+      subjectKind: 'pull_request',
+      subjectNumber: 42,
+      subjectUrl: 'https://github.com/made-in-common/taze/pull/42',
+    })
+
+    expect(canMarkSelectedItemDone('system', makeBrowser({ url: '' }), pr)).toBe(true)
+    expect(canMarkSelectedItemDone('system', makeBrowser({ url: '' }), null)).toBe(false)
+    expect(canMarkSelectedItemDone('system', makeBrowser({ url: pr.subjectUrl }), pr)).toBe(true)
+    expect(canMarkSelectedItemDone('system', makeBrowser({ url: 'https://github.com/made-in-common/taze' }), pr)).toBe(false)
+
+    expect(canMarkSelectedItemDone('built-in', makeBrowser({ url: '' }), pr)).toBe(false)
+    expect(canMarkSelectedItemDone('built-in', makeBrowser({ url: pr.subjectUrl }), pr)).toBe(true)
   })
 })
 
