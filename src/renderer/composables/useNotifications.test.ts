@@ -226,3 +226,103 @@ describe('useNotifications system browser mode', () => {
     expect(api.openUrlInPane).not.toHaveBeenCalled()
   })
 })
+
+describe('useNotifications repository category badge filtering', () => {
+  it('opens a repository with a category filter while keeping full repo category counts for the header', async () => {
+    const notifications = [
+      makeItem('1', { subjectKind: 'pull_request', title: 'PR 1' }),
+      makeItem('2', { subjectKind: 'pull_request', title: 'PR 2' }),
+      makeItem('3', { subjectKind: 'issue', title: 'Issue 1' }),
+      makeItem('4', { subjectKind: 'release', title: 'Release v1' }),
+      makeItem('5', {
+        repoOwner: 'vuejs',
+        repoName: 'core',
+        repoFullName: 'vuejs/core',
+        subjectKind: 'issue',
+        title: 'Vue issue',
+      }),
+    ]
+    const { state } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications,
+    })
+
+    state.selectTab('repos')
+    state.openRepo('antfu/inbox', 'issues')
+
+    expect(state.subjectType.value).toBe('issues')
+    expect(state.activeRepoGroup.value?.repoFullName).toBe('antfu/inbox')
+    expect(state.activeRepoGroup.value?.items.map(item => item.id)).toEqual(['3'])
+    expect(state.visibleItems.value.map(item => item.id)).toEqual(['3'])
+    expect(state.activeRepoGroup.value?.categoryCounts).toEqual({
+      prs: 2,
+      issues: 1,
+      security: 0,
+      others: 1,
+    })
+  })
+
+  it('opens a repository normally without changing subjectType when no category is provided', async () => {
+    const notifications = [
+      makeItem('1', { subjectKind: 'pull_request' }),
+      makeItem('2', { subjectKind: 'issue' }),
+    ]
+    const { state } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications,
+    })
+
+    state.selectTab('repos')
+    state.openRepo('antfu/inbox')
+
+    expect(state.subjectType.value).toBe('all')
+    expect(state.activeRepoGroup.value?.repoFullName).toBe('antfu/inbox')
+    expect(state.activeRepoGroup.value?.items.map(item => item.id)).toEqual(['1', '2'])
+  })
+
+  it('toggles category filters in an opened repository and keeps remaining counts when the active category becomes empty', async () => {
+    const notifications = [
+      makeItem('1', { subjectKind: 'pull_request', title: 'PR fix' }),
+      makeItem('2', { subjectKind: 'issue', title: 'Issue bug' }),
+      makeItem('3', { subjectKind: 'security_alert', reason: 'security_alert', title: 'CVE alert' }),
+    ]
+    const { state } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications,
+    })
+
+    state.selectTab('repos')
+    state.openRepo('antfu/inbox')
+
+    state.toggleSubjectType('issues')
+    expect(state.subjectType.value).toBe('issues')
+    expect(state.activeRepoGroup.value?.items.map(item => item.id)).toEqual(['2'])
+    expect(state.activeRepoGroup.value?.categoryCounts).toEqual({
+      prs: 1,
+      issues: 1,
+      security: 1,
+      others: 0,
+    })
+
+    // Switching to another category activates it
+    state.toggleSubjectType('prs')
+    expect(state.subjectType.value).toBe('prs')
+    expect(state.activeRepoGroup.value?.items.map(item => item.id)).toEqual(['1'])
+
+    // Clicking the already-active category clears back to 'all'
+    state.toggleSubjectType('prs')
+    expect(state.subjectType.value).toBe('all')
+    expect(state.activeRepoGroup.value?.items.map(item => item.id)).toEqual(['1', '2', '3'])
+
+    // Search query scopes header counts while still exposing non-active matching categories
+    state.searchQuery.value = 'fix'
+    state.toggleSubjectType('issues')
+    expect(state.activeRepoGroup.value?.items).toEqual([])
+    expect(state.activeRepoGroup.value?.categoryCounts).toEqual({
+      prs: 1,
+      issues: 0,
+      security: 0,
+      others: 0,
+    })
+  })
+})

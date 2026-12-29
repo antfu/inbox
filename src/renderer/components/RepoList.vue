@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RepoGroup } from '../../shared/types'
+import type { NotificationCategory, RepoGroup } from '../../shared/types'
 import type { RepoBadgeColumn } from '../utils/categories'
 import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { splitRepoFullName } from '../../shared/filter'
@@ -13,6 +13,7 @@ interface Props {
 
 interface Emits {
   (e: 'select', repoFullName: string): void
+  (e: 'selectCategory', repoFullName: string, category: NotificationCategory): void
   (e: 'contextmenu', group: RepoGroup, event: MouseEvent): void
 }
 
@@ -76,17 +77,20 @@ onMounted(() => {
       </h2>
 
       <div class="space-y-0.5">
-        <button
+        <div
           v-for="{ group, nameParts } in rows"
           :key="group.repoFullName"
           :data-repo="group.repoFullName"
-          type="button"
+          role="button"
+          tabindex="0"
           :aria-current="highlightedRepo === group.repoFullName ? 'true' : undefined"
-          class="group px-2 py-1.75 text-left border-0 rounded-md flex gap-2 w-full cursor-pointer transition-colors items-center justify-between relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
+          class="group px-2 py-1.75 text-left rounded-md flex gap-2 w-full cursor-pointer select-none transition-colors items-center justify-between relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
           :class="highlightedRepo === group.repoFullName
             ? 'bg-neutral-200/70 text-neutral-900 font-semibold dark:bg-neutral-800/85 dark:text-neutral-50'
             : 'bg-transparent text-neutral-800 font-normal hover:bg-neutral-100/90 dark:text-neutral-200 dark:hover:bg-neutral-800/50'"
           @click="emit('select', group.repoFullName)"
+          @keydown.enter.self.prevent="emit('select', group.repoFullName)"
+          @keydown.space.self.prevent="emit('select', group.repoFullName)"
           @contextmenu.prevent.stop="emit('contextmenu', group, $event)"
         >
           <span
@@ -132,8 +136,9 @@ onMounted(() => {
             :group="group"
             :highlighted="highlightedRepo === group.repoFullName"
             :columns="activeColumns"
+            @select-category="emit('selectCategory', group.repoFullName, $event)"
           />
-        </button>
+        </div>
       </div>
     </div>
   </div>

@@ -39,6 +39,21 @@ function makeKeyEvent(overrides: Partial<Parameters<ReturnType<typeof createKeyb
   }
 }
 
+class FakeHTMLElement extends EventTarget {
+  tagName: string
+  isContentEditable = false
+  constructor(tagName: string) {
+    super()
+    this.tagName = tagName
+  }
+
+  closest(selector: string): this | null {
+    return this.tagName === 'BUTTON' && selector.includes('button')
+      ? this
+      : null
+  }
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -91,21 +106,6 @@ describe('createKeyboardHandler', () => {
   it('skips Enter when already defaultPrevented or targeting an interactive element', () => {
     const first = makeItem('1')
     const onOpen = vi.fn()
-
-    class FakeHTMLElement extends EventTarget {
-      tagName: string
-      isContentEditable = false
-      constructor(tagName: string) {
-        super()
-        this.tagName = tagName
-      }
-
-      closest(selector: string): this | null {
-        return this.tagName === 'BUTTON' && selector.includes('button')
-          ? this
-          : null
-      }
-    }
 
     vi.stubGlobal('HTMLElement', FakeHTMLElement)
 
@@ -172,5 +172,64 @@ describe('createKeyboardHandler', () => {
     canMarkDoneChord.value = true
     handleKeyDown(makeKeyEvent({ key: 'x', code: 'KeyX', altKey: true }))
     expect(onMarkDone).toHaveBeenCalledWith(first.id)
+  })
+
+  it('skips repo-list Enter when targeting an interactive element while preserving ArrowRight and un-targeted Enter', () => {
+    const onOpenRepo = vi.fn()
+
+    vi.stubGlobal('HTMLElement', FakeHTMLElement)
+
+    const handleKeyDown = createKeyboardHandler({
+      items: computed(() => []),
+      selectedId: shallowRef<string | null>(null),
+      canMarkDoneChord: computed(() => true),
+      isModalOpen: shallowRef(false),
+      isRepoListView: computed(() => true),
+      canGoBackToRepos: computed(() => false),
+      repoGroups: computed(() => [
+        {
+          repoFullName: 'antfu/inbox',
+          repoOwner: 'antfu',
+          repoName: 'inbox',
+          items: [
+            makeItem('1'),
+          ],
+          unreadCount: 1,
+          categoryCounts: {
+            prs: 1,
+            issues: 0,
+            security: 0,
+            others: 0,
+          },
+        },
+      ]),
+      highlightedRepo: computed(() => 'antfu/inbox'),
+      onSelect: vi.fn(),
+      onOpen: vi.fn(),
+      onFocusRepo: vi.fn(),
+      onOpenRepo,
+      onBackToRepos: vi.fn(),
+      onMarkDone: vi.fn(),
+      onUnsubscribe: vi.fn(),
+      onTogglePin: vi.fn(),
+      onRefresh: vi.fn(),
+      onFocusSearch: vi.fn(),
+      onCloseModal: vi.fn(),
+    })
+
+    const button = new FakeHTMLElement('BUTTON')
+    handleKeyDown(makeKeyEvent({ key: 'Enter', target: button }))
+    expect(onOpenRepo).not.toHaveBeenCalled()
+
+    handleKeyDown(makeKeyEvent({ key: 'Enter', defaultPrevented: true }))
+    expect(onOpenRepo).not.toHaveBeenCalled()
+
+    handleKeyDown(makeKeyEvent({ key: 'Enter' }))
+    expect(onOpenRepo).toHaveBeenCalledTimes(1)
+    expect(onOpenRepo).toHaveBeenCalledWith('antfu/inbox')
+
+    handleKeyDown(makeKeyEvent({ key: 'ArrowRight', target: button }))
+    expect(onOpenRepo).toHaveBeenCalledTimes(2)
+    expect(onOpenRepo).toHaveBeenLastCalledWith('antfu/inbox')
   })
 })

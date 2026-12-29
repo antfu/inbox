@@ -99,6 +99,8 @@ function handleRepoListKey(event: KeyboardEventLike, options: KeyboardNavigation
     moveRepoSelection(options, -1)
   }
   else if (event.key === 'Enter' || event.key === 'ArrowRight') {
+    if (event.key === 'Enter' && (event.defaultPrevented || isInteractiveElement(event.target)))
+      return
     const targetRepo = options.highlightedRepo.value ?? options.repoGroups.value[0]?.repoFullName
     if (targetRepo) {
       event.preventDefault()

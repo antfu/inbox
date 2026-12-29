@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NotificationItem, RepoGroup } from '../shared/types'
+import type { NotificationCategory, NotificationItem, RepoGroup } from '../shared/types'
 import type { SettingsSection } from './components/SettingsModal.vue'
 import type { UnsubscribeConfirmTarget } from './components/UnsubscribeConfirmModal.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
@@ -51,6 +51,7 @@ const {
   selectTab,
   focusRepo,
   openRepo,
+  toggleSubjectType,
   openRepoHomepage,
   closeRepo,
   closeBrowserPage,
@@ -228,6 +229,16 @@ function onItemContextMenu(item: NotificationItem, event: MouseEvent): void {
   })
 }
 
+function onOpenRepo(repoFullName: string, category?: NotificationCategory): void {
+  hideHoverPreview()
+  openRepo(repoFullName, category)
+}
+
+function onToggleCategory(category: NotificationCategory): void {
+  hideHoverPreview()
+  toggleSubjectType(category)
+}
+
 function onRepoContextMenu(group: RepoGroup, event: MouseEvent): void {
   hideHoverPreview()
   void window.api.showRepoContextMenu({
@@ -381,13 +392,15 @@ onBeforeUnmount(() => {
         :active-repo-group="activeRepoGroup"
         :highlighted-repo="highlightedRepo"
         :selected-id="selectedId"
+        :subject-type="subjectType"
         :settings="settings"
         :resolved-theme="resolvedTheme"
         :grouped="activeTab === 'repos'"
         :syncing="syncStatus.syncing"
         :enriching="syncStatus.enriching"
         @select="hideHoverPreview(); selectNotification($event)"
-        @open-repo="hideHoverPreview(); openRepo($event)"
+        @open-repo="onOpenRepo"
+        @toggle-category="onToggleCategory"
         @open-repo-homepage="hideHoverPreview(); openRepoHomepage($event)"
         @close-repo="hideHoverPreview(); closeRepo()"
         @mark-done="hideHoverPreview(); markDone($event, true)"
