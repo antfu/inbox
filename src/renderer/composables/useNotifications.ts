@@ -11,6 +11,8 @@ import type {
   FilterTab,
   NotificationCategory,
   NotificationItem,
+  PinMeta,
+  PinMetaPatch,
   RefinedGitHubExtensionState,
   RepoGroup,
   SubjectTypeFilter,
@@ -28,9 +30,11 @@ import {
   groupNotificationsByRepo,
   matchesSubjectType,
   resolveRepoAvatarUrl,
+  sortPinnedNotifications,
 } from '../../shared/filter'
 import { canMarkSelectedItemDone, LeaveRefetchTracker } from '../../shared/leave-refetch'
 import { applyOptimisticRules } from '../../shared/optimistic-rules'
+import { applyPinMeta } from '../../shared/pin'
 import { getRowDisplaySignature } from '../../shared/row-display'
 import { createInitialUpdateState } from '../../shared/update'
 
@@ -287,7 +291,10 @@ export function useNotifications() {
   const tabOnlyItems = computed<NotificationItem[]>(() => {
     if (activeTab.value === 'dismissed')
       return []
-    return filterNotifications(notifications.value, activeTab.value, '')
+    const matched = filterNotifications(notifications.value, activeTab.value, '')
+    return activeTab.value === 'pinned'
+      ? sortPinnedNotifications(matched)
+      : matched
   })
 
   const scopedItems = computed<NotificationItem[]>(() => {
@@ -923,8 +930,18 @@ export function useNotifications() {
   async function togglePin(id: string): Promise<void> {
     const nextPinned = await window.api.togglePin(id)
     rawNotifications.value = rawNotifications.value.map(n => (n.id === id
-      ? { ...n, pinned: nextPinned }
+      ? applyPinMeta(n, nextPinned
+          ? { priority: n.pinPriority ?? 'none', note: n.pinNote ?? '' }
+          : undefined)
       : n))
+  }
+
+  async function setPinMeta(id: string, patch: PinMetaPatch): Promise<PinMeta> {
+    const meta = await window.api.setPinMeta(id, patch)
+    rawNotifications.value = rawNotifications.value.map(n => (n.id === id
+      ? applyPinMeta(n, meta)
+      : n))
+    return meta
   }
 
   async function syncNow(force = false): Promise<void> {
@@ -1193,6 +1210,7 @@ export function useNotifications() {
     unsubscribe,
     unsubscribeRepo,
     togglePin,
+    setPinMeta,
     syncNow,
     enrichVisibleItems,
     updateSettings,

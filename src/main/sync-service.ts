@@ -7,6 +7,8 @@ import type {
   DismissedEntry,
   EnrichThreadsOptions,
   NotificationItem,
+  PinMeta,
+  PinMetaPatch,
   RuleAction,
   RuleMatch,
   SubjectKind,
@@ -35,6 +37,7 @@ import {
   REFRESH_BATCH_MAX_SIZE,
 } from '../shared/constants'
 import { getUpdatedAtMs, sortNotificationsByDate } from '../shared/filter'
+import { applyPinMeta } from '../shared/pin'
 import { extractRateLimitResetAt, isRateLimitError } from '../shared/rate-limit'
 import {
   hasRequiredEnrichmentFields,
@@ -362,13 +365,10 @@ class AsyncWorkQueue {
 function hydrateItemEnrichment(
   rawItem: NotificationItem,
   cachedMap: ReadonlyMap<string, ThreadEnrichment>,
-  pinnedIds: ReadonlySet<string>,
+  pinsMap: ReadonlyMap<string, PinMeta>,
   now: number,
 ): { item: NotificationItem, needsFetch: boolean } {
-  const item: NotificationItem = {
-    ...rawItem,
-    pinned: pinnedIds.has(rawItem.id),
-  }
+  const item: NotificationItem = applyPinMeta(rawItem, pinsMap.get(rawItem.id))
   const cacheKey = getEnrichmentCacheKey(item)
   if (!cacheKey)
     return { item, needsFetch: false }
@@ -754,7 +754,7 @@ class SyncPipeline {
         this.enqueueDismissedReplay(rawItem.id, rawItem)
         continue
       }
-      const { item, needsFetch } = hydrateItemEnrichment(rawItem, cachedEnrichments, pinnedIds, now)
+      const { item, needsFetch } = hydrateItemEnrichment(rawItem, cachedEnrichments, this.host.db.getPinsMap(), now)
       const hasFreshInline = isEnrichmentCacheFresh(rawItem.enrichment, rawItem.updatedAt, now)
       this.fetchedById.set(item.id, item)
       hasRelease ||= item.subjectKind === 'release'
@@ -920,13 +920,14 @@ class SyncPipeline {
       ? this.host.db.getEnrichments(cacheKeys)
       : new Map<string, ThreadEnrichment>()
 
+    const pinsMap = this.host.db.getPinsMap()
     const readyForRules: Array<{ item: NotificationItem, skippedEnrichment: boolean }> = []
     const newIds = new Set<string>()
     let hasNewRelease = false
     let hasNewCi = false
 
     for (const rawItem of freshItems) {
-      const { item, needsFetch } = hydrateItemEnrichment(rawItem, cachedEnrichments, pinnedIds, now)
+      const { item, needsFetch } = hydrateItemEnrichment(rawItem, cachedEnrichments, pinsMap, now)
       this.fetchedById.set(item.id, item)
       newIds.add(item.id)
       if (item.subjectKind === 'release')
@@ -1354,16 +1355,18 @@ export class SyncService {
   private applySingleLocalMutation(item: NotificationItem, pinnedIds: ReadonlySet<string>): NotificationItem {
     const readAt = this.syncReadAt.get(item.id)
     const refreshed = this.syncRefreshedEnrichment.get(item.id)
-    return {
+    const pinMeta = pinnedIds.has(item.id)
+      ? (this.db.getPinMeta(item.id) ?? { priority: 'none' as const, note: '' })
+      : undefined
+    return applyPinMeta({
       ...item,
-      pinned: pinnedIds.has(item.id),
       unread: readAt ? false : item.unread,
       lastReadAt: readAt ?? item.lastReadAt,
       enrichment: refreshed ?? item.enrichment,
       subjectUrl: refreshed?.canonicalUrl
         ? stripNotificationReferrer(refreshed.canonicalUrl)
         : item.subjectUrl,
-    }
+    }, pinMeta)
   }
 
   private applyLocalSyncMutations(items: NotificationItem[]): NotificationItem[] {
@@ -1902,6 +1905,7 @@ export class SyncService {
         this.syncRemovedIds.add(id)
     }
     this.db.removeNotifications(uniqueIds)
+    this.db.removePins(uniqueIds)
 
     if (this.inFlightItems !== null) {
       this.inFlightItems = this.inFlightItems.filter(item => !idSet.has(item.id))
@@ -1921,6 +1925,7 @@ export class SyncService {
     if (this.syncing)
       this.syncRemovedIds.add(id)
     this.db.removeNotifications([id])
+    this.db.removePins([id])
 
     if (this.inFlightItems !== null) {
       this.inFlightItems = this.inFlightItems.filter(item => item.id !== id)
@@ -1972,6 +1977,22 @@ export class SyncService {
       await this.markManyDone(repoIds)
   }
 
+  private applyPinMetaToState(id: string, meta: PinMeta | undefined): void {
+    const dbTarget = this.db.getNotification(id)
+    if (dbTarget)
+      this.db.upsertNotification(applyPinMeta(dbTarget, meta))
+
+    if (this.inFlightItems !== null) {
+      this.inFlightItems = this.inFlightItems.map(item => (item.id === id
+        ? applyPinMeta(item, meta)
+        : item))
+      this.emitNotifications(this.inFlightItems)
+    }
+    else {
+      this.emitNotifications(this.db.getNotifications())
+    }
+  }
+
   togglePin(id: string): boolean {
     const pinnedIds = this.db.getPinnedIds()
     const nextPinned = !pinnedIds.has(id)
@@ -1979,20 +2000,18 @@ export class SyncService {
     if (nextPinned)
       this.db.removeDismissedNotificationId(id)
 
-    const dbTarget = this.db.getNotification(id)
-    if (dbTarget)
-      this.db.upsertNotification({ ...dbTarget, pinned: nextPinned })
-
-    if (this.inFlightItems !== null) {
-      this.inFlightItems = this.inFlightItems.map(item => (item.id === id
-        ? { ...item, pinned: nextPinned }
-        : item))
-      this.emitNotifications(this.inFlightItems)
-    }
-    else {
-      this.emitNotifications(this.db.getNotifications())
-    }
+    const nextMeta = nextPinned
+      ? (this.db.getPinMeta(id) ?? { priority: 'none' as const, note: '' })
+      : undefined
+    this.applyPinMetaToState(id, nextMeta)
     return nextPinned
+  }
+
+  setPinMeta(id: string, patch: PinMetaPatch): PinMeta {
+    const meta = this.db.setPinMeta(id, patch)
+    this.db.removeDismissedNotificationId(id)
+    this.applyPinMetaToState(id, meta)
+    return meta
   }
 
   private persistUpdatedItems(updatedItems: NotificationItem[]): void {
@@ -2089,14 +2108,16 @@ export class SyncService {
     if (!latest)
       return null
 
-    return {
+    const pinMeta = pinnedIds.has(target.id)
+      ? (this.db.getPinMeta(target.id) ?? { priority: 'none' as const, note: '' })
+      : undefined
+    return applyPinMeta({
       ...latest,
-      pinned: pinnedIds.has(target.id),
       enrichment: fresh,
       subjectUrl: fresh.canonicalUrl
         ? stripNotificationReferrer(fresh.canonicalUrl)
         : latest.subjectUrl,
-    }
+    }, pinMeta)
   }
 
   private suppressProtectedMatch(id: string, match: RuleMatch | null, dryRun: boolean): RuleMatch | null {
@@ -2319,12 +2340,14 @@ export class SyncService {
     if (!latest)
       return
 
-    const current: NotificationItem = {
+    const pinMeta = ctx.pinnedIds.has(target.id)
+      ? (this.db.getPinMeta(target.id) ?? { priority: 'none' as const, note: '' })
+      : undefined
+    const current: NotificationItem = applyPinMeta({
       ...latest,
-      pinned: ctx.pinnedIds.has(target.id),
       enrichment: target.enrichment ?? latest.enrichment,
       subjectUrl: target.subjectUrl,
-    }
+    }, pinMeta)
     const enrichmentHydrated = Boolean(
       current.enrichment
       && (!latest.enrichment || current.enrichment.fetchedAt !== latest.enrichment.fetchedAt),

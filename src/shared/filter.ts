@@ -8,6 +8,7 @@ import type {
   SubjectTypeFilter,
 } from './types'
 import { MENTION_REVIEW_REASONS, PARTICIPATING_REASONS } from './constants'
+import { getPinPriorityRank } from './pin'
 
 const updatedAtMsCache = new WeakMap<NotificationItem, number>()
 const searchHaystackCache = new WeakMap<NotificationItem, string>()
@@ -72,7 +73,10 @@ function getSearchHaystack(item: NotificationItem): string {
   const authorPart = item.enrichment?.author?.login
     ? ` ${item.enrichment.author.login}`
     : ''
-  const haystack = `${item.title} ${item.repoFullName} ${item.reason}${numberPart}${authorPart}`.toLowerCase()
+  const notePart = item.pinNote
+    ? ` ${item.pinNote}`
+    : ''
+  const haystack = `${item.title} ${item.repoFullName} ${item.reason}${numberPart}${authorPart}${notePart}`.toLowerCase()
   searchHaystackCache.set(item, haystack)
   return haystack
 }
@@ -217,6 +221,21 @@ export function sortNotificationsByDate(items: NotificationItem[]): Notification
     getUpdatedAtMs(items[i])
 
   return items.slice().sort((a, b) => getUpdatedAtMs(b) - getUpdatedAtMs(a))
+}
+
+export function sortPinnedNotifications(items: NotificationItem[]): NotificationItem[] {
+  if (items.length <= 1)
+    return items.slice()
+
+  for (let i = 0; i < items.length; i++)
+    getUpdatedAtMs(items[i])
+
+  return items.slice().sort((a, b) => {
+    const rankDiff = getPinPriorityRank(b.pinPriority) - getPinPriorityRank(a.pinPriority)
+    if (rankDiff !== 0)
+      return rankDiff
+    return getUpdatedAtMs(b) - getUpdatedAtMs(a)
+  })
 }
 
 export function resolveRepoAvatarUrl(repoOwner: string, avatarUrl?: string): string | undefined {

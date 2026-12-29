@@ -1,11 +1,14 @@
 // @env node
 import type { MenuItemConstructorOptions } from 'electron'
-import type { NotificationContextMenuPayload, RepoContextMenuPayload } from '../shared/types'
+import type { NotificationContextMenuPayload, PinPriority, RepoContextMenuPayload } from '../shared/types'
 import { splitRepoFullName } from '../shared/filter'
+import { normalizePinPriority, PIN_PRIORITY_OPTIONS } from '../shared/pin'
 
 export interface ItemContextMenuActions {
   markDone: (id: string) => void
   togglePin: (id: string) => void
+  setPinPriority?: (id: string, priority: PinPriority) => void
+  editPinNote?: (id: string) => void
   unsubscribe: (id: string) => void
   openExternal: (url: string) => void
   copyUrl: (url: string) => void
@@ -46,6 +49,31 @@ export function createItemContextMenuTemplate(
       label: input.pinned ? 'Unpin' : 'Pin',
       click: () => actions.togglePin(input.id),
     },
+  ]
+
+  if (input.pinned && actions.setPinPriority) {
+    const currentPriority = normalizePinPriority(input.pinPriority)
+    const setPinPriority = actions.setPinPriority
+    items.push({
+      label: 'Set Priority',
+      submenu: PIN_PRIORITY_OPTIONS.map(option => ({
+        label: option.label,
+        type: 'radio' as const,
+        checked: currentPriority === option.id,
+        click: () => setPinPriority(input.id, option.id),
+      })),
+    })
+  }
+
+  if (input.pinned && actions.editPinNote) {
+    const editPinNote = actions.editPinNote
+    items.push({
+      label: input.pinNote ? 'Edit Note…' : 'Add Note…',
+      click: () => editPinNote(input.id),
+    })
+  }
+
+  items.push(
     {
       label: 'Unsubscribe & Mute Thread…',
       click: () => actions.unsubscribe(input.id),
@@ -67,7 +95,7 @@ export function createItemContextMenuTemplate(
           actions.copyUrl(input.url)
       },
     },
-  ]
+  )
 
   if (actions.inspectElement) {
     const inspectElement = actions.inspectElement

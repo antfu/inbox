@@ -47,6 +47,7 @@ interface Emits {
   (e: 'markRepoDone', repoFullName: string): void
   (e: 'unsubscribe', id: string): void
   (e: 'togglePin', id: string): void
+  (e: 'editPinNote', item: NotificationItem): void
   (e: 'itemContextMenu', item: NotificationItem, event: MouseEvent): void
   (e: 'repoContextMenu', group: RepoGroup, event: MouseEvent): void
   (e: 'enrichVisible', ids: string[]): void
@@ -351,6 +352,7 @@ onBeforeUnmount(() => {
             @mark-done="emit('markDone', $event)"
             @unsubscribe="emit('unsubscribe', $event)"
             @toggle-pin="emit('togglePin', $event)"
+            @edit-pin-note="emit('editPinNote', $event)"
             @contextmenu="(target, event) => emit('itemContextMenu', target, event)"
             @hover-start="(hovered, el) => emit('hoverStart', hovered, el)"
             @hover-end="emit('hoverEnd', $event)"
@@ -403,6 +405,7 @@ onBeforeUnmount(() => {
           @mark-done="emit('markDone', $event)"
           @unsubscribe="emit('unsubscribe', $event)"
           @toggle-pin="emit('togglePin', $event)"
+          @edit-pin-note="emit('editPinNote', $event)"
           @contextmenu="(target, event) => emit('itemContextMenu', target, event)"
           @hover-start="(hovered, el) => emit('hoverStart', hovered, el)"
           @hover-end="emit('hoverEnd', $event)"

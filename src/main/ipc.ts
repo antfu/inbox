@@ -8,6 +8,7 @@ import type {
   HoverPreviewShowStatus,
   InitialStatePayload,
   NotificationContextMenuPayload,
+  PinMetaPatch,
   RepoContextMenuPayload,
   SidebarContextMenuAction,
   ThreadSummary,
@@ -158,6 +159,14 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     return nextPinned
   })
 
+  ipcMain.handle(IPC_CHANNELS.setPinMeta, (_event, id: string, patch: PinMetaPatch) => {
+    const meta = syncService.setPinMeta(id, patch ?? {})
+    const settings = db.getSettings()
+    if (settings.autoDismissEnabled && settings.dryRun)
+      syncService.reEvaluateDryRunBadges()
+    return meta
+  })
+
   const sendContextMenuAction = (action: SidebarContextMenuAction): void => {
     const wc = getWindowManager().mainWindow.webContents
     if (!wc.isDestroyed())
@@ -174,6 +183,8 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     const template = createItemContextMenuTemplate(payload, {
       markDone: id => sendContextMenuAction({ type: 'mark-done', id }),
       togglePin: id => sendContextMenuAction({ type: 'toggle-pin', id }),
+      setPinPriority: (id, priority) => sendContextMenuAction({ type: 'set-pin-priority', id, priority }),
+      editPinNote: id => sendContextMenuAction({ type: 'edit-pin-note', id }),
       unsubscribe: id => sendContextMenuAction({ type: 'unsubscribe', id }),
       openExternal: openSafeExternalUrl,
       copyUrl: url => clipboard.writeText(url),
