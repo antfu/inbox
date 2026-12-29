@@ -90,6 +90,48 @@ describe('applyOptimisticRules', () => {
     expect(result[0]).toBe(kept)
   })
 
+  it('keeps protected repo items visible without applying auto-dismiss or markRead rules', () => {
+    const protectedMerged = createItem({
+      id: 'protected-merged',
+      enrichment: {
+        state: 'merged',
+        participants: [],
+        fetchedAt: NOW,
+        updatedAt: new Date(NOW - 1000 * 60 * 30).toISOString(),
+      },
+    })
+    const protectedUnread = createItem({
+      id: 'protected-unread',
+      repoFullName: 'docs/site',
+      unread: true,
+    })
+    const otherMerged = createItem({
+      ...protectedMerged,
+      id: 'other-merged',
+    })
+    const customRules: CustomRule[] = [
+      {
+        id: 'r-read',
+        name: 'Read docs updates',
+        enabled: true,
+        repoPattern: 'docs/*',
+        action: 'markRead',
+      },
+    ]
+    const protectedIds = new Set(['protected-merged', 'protected-unread'])
+
+    const result = applyOptimisticRules(
+      [protectedMerged, protectedUnread, otherMerged],
+      createSettings(),
+      customRules,
+      NOW,
+      protectedIds,
+    )
+
+    expect(result.map(item => item.id)).toEqual(['protected-merged', 'protected-unread'])
+    expect(result[1].unread).toBe(true)
+  })
+
   it('optimistically marks items read for custom markRead rules without mutating inputs', () => {
     const unreadMatch = Object.freeze(createItem({
       id: 'read-me',
