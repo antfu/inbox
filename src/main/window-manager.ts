@@ -17,7 +17,7 @@ import {
   sanitizeBrowserUserAgent,
 } from './browser-navigation'
 import { BrowserTransitionController, computeBrowserViewVisible } from './browser-transition'
-import { createContextMenuTemplate, matchDevToolsShortcut } from './devtools'
+import { createContextMenuTemplate, matchDevToolsShortcut, matchSettingsShortcut } from './devtools'
 import { PreviewOverlay } from './preview-overlay'
 import { RefinedGitHubUserscriptController } from './refined-github-userscript'
 
@@ -28,6 +28,7 @@ export interface WindowManagerCallbacks {
   onThemeResolved: (theme: 'light' | 'dark') => void
   onTrafficLightsChanged: (visible: boolean) => void
   onShortcutMarkDone: () => void
+  onShortcutOpenSettings: () => void
   onWindowFocus: () => void
   onWindowBlur?: () => void
   onWindowResize: (width: number, height: number) => void
@@ -459,6 +460,13 @@ export class WindowManager {
         else
           this.toggleBrowserDevTools()
       }
+      return
+    }
+
+    if (matchSettingsShortcut(input)) {
+      event.preventDefault()
+      if (!input.isAutoRepeat)
+        this.callbacks.onShortcutOpenSettings()
       return
     }
 

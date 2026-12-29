@@ -10,6 +10,7 @@ export type DevToolsShortcutInput = Pick<
 >
 
 export interface AppMenuActions {
+  openSettings: () => void
   toggleMainDevTools: () => void
   toggleBrowserDevTools: () => void
   checkForUpdates: () => void
@@ -32,6 +33,10 @@ function isKeyI(input: DevToolsShortcutInput): boolean {
 
 function isKeyF12(input: DevToolsShortcutInput): boolean {
   return input.code === 'F12' || input.key === 'F12'
+}
+
+function isKeyComma(input: DevToolsShortcutInput): boolean {
+  return input.code === 'Comma' || input.key === ','
 }
 
 function isHttpUrl(url: string): boolean {
@@ -75,6 +80,18 @@ export function matchDevToolsShortcut(
     : matchNonMacDevToolsI(input)
 }
 
+export function matchSettingsShortcut(
+  input: DevToolsShortcutInput,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (input.type !== 'keyDown' || input.alt || input.shift || !isKeyComma(input))
+    return false
+
+  return platform === 'darwin'
+    ? input.meta && !input.control
+    : input.control && !input.meta
+}
+
 export function createApplicationMenuTemplate(
   actions: AppMenuActions,
   platform: NodeJS.Platform = process.platform,
@@ -82,6 +99,11 @@ export function createApplicationMenuTemplate(
 ): MenuItemConstructorOptions[] {
   const isMac = platform === 'darwin'
   const template: MenuItemConstructorOptions[] = []
+  const settingsItem: MenuItemConstructorOptions = {
+    label: 'Settings…',
+    accelerator: 'CommandOrControl+,',
+    click: () => actions.openSettings(),
+  }
 
   if (isMac) {
     template.push({
@@ -92,6 +114,8 @@ export function createApplicationMenuTemplate(
           label: 'Check for Updates…',
           click: () => actions.checkForUpdates(),
         },
+        { type: 'separator' },
+        settingsItem,
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -104,8 +128,19 @@ export function createApplicationMenuTemplate(
     })
   }
 
+  const fileMenu: MenuItemConstructorOptions = isMac
+    ? { role: 'fileMenu' }
+    : {
+        label: 'File',
+        submenu: [
+          settingsItem,
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      }
+
   template.push(
-    { role: 'fileMenu' },
+    fileMenu,
     { role: 'editMenu' },
     {
       label: 'View',
