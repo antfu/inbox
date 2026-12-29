@@ -286,6 +286,9 @@ export class AppDatabase {
         resolved = {
           ...DEFAULT_SETTINGS,
           ...parsed,
+          dryRun: typeof parsed.dryRun === 'boolean'
+            ? parsed.dryRun
+            : false,
           openNotificationsIn: normalizeOpenNotificationsIn(parsed.openNotificationsIn),
           showReactions: rowDisplay.reactions,
           rowDisplay,

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { NotificationItem, RepoGroup } from '../shared/types'
+import type { SettingsSection } from './components/SettingsModal.vue'
 import type { UnsubscribeConfirmTarget } from './components/UnsubscribeConfirmModal.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import AuthBanner from './components/AuthBanner.vue'
 import BrowserLoadingView from './components/BrowserLoadingView.vue'
 import BrowserToolbar from './components/BrowserToolbar.vue'
 import DismissedList from './components/DismissedList.vue'
+import DryRunBanner from './components/DryRunBanner.vue'
 import NotificationList from './components/NotificationList.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import SidebarHeader from './components/SidebarHeader.vue'
@@ -75,9 +77,30 @@ const {
 } = useNotifications()
 
 const settingsOpen = shallowRef(false)
+const settingsInitialSection = shallowRef<SettingsSection>('general')
 const displayMenuOpen = shallowRef(false)
 const pendingUnsubscribe = shallowRef<UnsubscribeConfirmTarget | null>(null)
 const dragging = shallowRef(false)
+
+function openSettings(section: SettingsSection = 'general'): void {
+  settingsInitialSection.value = section
+  settingsOpen.value = true
+}
+
+const isDryRunPreviewActive = computed(() => {
+  return authStatus.value.configured && settings.value.autoDismissEnabled && settings.value.dryRun
+})
+
+const dryRunMatchedCount = computed(() => {
+  if (!isDryRunPreviewActive.value)
+    return 0
+  let count = 0
+  for (const item of notifications.value) {
+    if (item.dryRunMatch)
+      count++
+  }
+  return count
+})
 
 const headerRef = useTemplateRef<InstanceType<typeof SidebarHeader>>('headerRef')
 const viewportRef = useTemplateRef<HTMLDivElement>('viewportRef')
@@ -263,7 +286,7 @@ onMounted(() => {
     offOpenSettings = window.api.onOpenSettings(() => {
       hideHoverPreview()
       pendingUnsubscribe.value = null
-      settingsOpen.value = true
+      openSettings()
     })
   }
   if (typeof window.api.onContextMenuAction === 'function') {
@@ -327,14 +350,21 @@ onBeforeUnmount(() => {
         @display-menu-open-change="displayMenuOpen = $event"
         @sync="syncNow($event)"
         @toggle-theme="toggleTheme"
-        @open-settings="settingsOpen = true"
+        @open-settings="openSettings()"
         @install-update="installUpdate"
       />
 
       <AuthBanner
         :auth-status="authStatus"
-        @open-settings="settingsOpen = true"
+        @open-settings="openSettings()"
         @retry="refreshAuth"
+      />
+
+      <DryRunBanner
+        v-if="isDryRunPreviewActive"
+        :matched-count="dryRunMatchedCount"
+        @enable-live="updateSettings({ dryRun: false })"
+        @open-rules="openSettings('presets')"
       />
 
       <DismissedList
@@ -473,6 +503,7 @@ onBeforeUnmount(() => {
       :auth-status="authStatus"
       :update-state="updateState"
       :refined-github-extension-state="refinedGitHubExtensionState"
+      :initial-section="settingsInitialSection"
       @close="settingsOpen = false"
       @update-settings="updateSettings"
       @save-custom-rules="saveCustomRules"

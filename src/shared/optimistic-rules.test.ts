@@ -30,6 +30,7 @@ type SettingsOverrides = Omit<Partial<AppSettings>, 'presets'> & {
 function createSettings(overrides: SettingsOverrides = {}): AppSettings {
   return {
     ...DEFAULT_SETTINGS,
+    dryRun: false,
     ...overrides,
     presets: {
       ...DEFAULT_SETTINGS.presets,
@@ -437,6 +438,17 @@ describe('applyOptimisticRules', () => {
     expect(result[0]).toBe(clean)
     expect(result[1].dryRunMatch).toBeUndefined()
     expect(withStaleDryRun.dryRunMatch).toBeDefined()
+  })
+
+  it('defaults DEFAULT_SETTINGS to dry-run preview without hiding items', () => {
+    const botPr = createItem({
+      id: 'bot-default',
+      title: 'chore(deps): update dependency vite to v8.3.8',
+    })
+
+    const result = applyOptimisticRules([botPr], DEFAULT_SETTINGS, [], NOW)
+    expect(result).toHaveLength(1)
+    expect(result[0].dryRunMatch?.ruleId).toBe('preset:dependency-bots')
   })
 
   it('handles 1,500 notifications cleanly in a single pass', () => {

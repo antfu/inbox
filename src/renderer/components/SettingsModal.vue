@@ -23,12 +23,15 @@ import {
 } from '../../shared/refined-github-userscript'
 import ToggleSwitch from './ToggleSwitch.vue'
 
+export type SettingsSection = 'general' | 'userscript' | 'presets' | 'custom'
+
 interface Props {
   settings: AppSettings
   customRules: CustomRule[]
   authStatus: AuthStatus
   updateState: UpdateState
   refinedGithubExtensionState: RefinedGitHubExtensionState
+  initialSection?: SettingsSection
 }
 
 interface Emits {
@@ -48,7 +51,7 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const activeSection = shallowRef<'general' | 'userscript' | 'presets' | 'custom'>('general')
+const activeSection = shallowRef<SettingsSection>(props.initialSection ?? 'general')
 const tokenInput = shallowRef('')
 const botLoginsDraft = shallowRef(props.settings.presets.dependencyBotLogins.join(', '))
 const botLoginsSaved = shallowRef(false)

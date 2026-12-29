@@ -236,8 +236,11 @@ const themeTooltip = computed(() => {
 const isSyncActive = computed(() => props.syncStatus.syncing || props.syncStatus.enriching)
 
 const syncStatusText = computed(() => {
-  if (props.syncStatus.enriching)
-    return 'Auto dismissing…'
+  if (props.syncStatus.enriching) {
+    return props.settings.dryRun
+      ? 'Checking rules…'
+      : 'Auto dismissing…'
+  }
   if (!props.syncStatus.syncing)
     return ''
   if (props.syncStatus.progressPages > 0)
@@ -246,8 +249,11 @@ const syncStatusText = computed(() => {
 })
 
 const syncStatusTooltip = computed(() => {
-  if (props.syncStatus.enriching)
-    return 'Auto-dismissing matched notifications…'
+  if (props.syncStatus.enriching) {
+    return props.settings.dryRun
+      ? 'Checking auto-dismiss rules (dry run)…'
+      : 'Auto-dismissing matched notifications…'
+  }
   if (!props.syncStatus.syncing)
     return ''
   if (props.syncStatus.progressPages > 0)
@@ -414,12 +420,15 @@ defineExpose({ focusSearch })
         <span class="text-xs text-neutral-800 tracking-tight font-semibold truncate dark:text-neutral-100">
           {{ authStatus.login ? authStatus.login : APP_TITLE }}
         </span>
-        <span
-          v-if="settings.dryRun"
-          class="text-[9.5px] text-orange-700 font-medium px-1.25 py-0.25 rounded bg-orange-500/15 shrink-0 dark:text-orange-300"
+        <button
+          v-if="settings.autoDismissEnabled && settings.dryRun"
+          type="button"
+          title="Dry-run preview active · Click to open Auto-Dismiss settings"
+          class="app-no-drag text-[9.5px] text-orange-700 font-medium px-1.25 py-0.25 border-0 rounded bg-orange-500/15 shrink-0 cursor-pointer transition-colors dark:text-orange-300 focus-visible:outline-none hover:bg-orange-500/25 focus-visible:ring-2 focus-visible:ring-sky-500/70"
+          @click="emit('openSettings')"
         >
           DRY RUN
-        </span>
+        </button>
       </div>
 
       <div class="app-no-drag flex shrink-0 gap-0.5 items-center">
