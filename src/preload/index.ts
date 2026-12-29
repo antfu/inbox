@@ -43,6 +43,7 @@ const api: IpcApi = {
   unsubscribe: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.unsubscribe, id),
   unsubscribeRepo: (repoFullName: string) => ipcRenderer.invoke(IPC_CHANNELS.unsubscribeRepo, repoFullName),
   togglePin: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.togglePin, id),
+  setProtectedNotificationIds: (ids: string[]) => ipcRenderer.invoke(IPC_CHANNELS.setProtectedNotificationIds, ids),
   showNotificationContextMenu: (payload: NotificationContextMenuPayload) => ipcRenderer.invoke(IPC_CHANNELS.showNotificationContextMenu, payload),
   showRepoContextMenu: (payload: RepoContextMenuPayload) => ipcRenderer.invoke(IPC_CHANNELS.showRepoContextMenu, payload),
   clearDismissedLog: () => ipcRenderer.invoke(IPC_CHANNELS.clearDismissedLog),

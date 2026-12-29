@@ -454,6 +454,7 @@ export interface IpcApi {
   unsubscribe: (id: string) => Promise<void>
   unsubscribeRepo: (repoFullName: string) => Promise<void>
   togglePin: (id: string) => Promise<boolean>
+  setProtectedNotificationIds: (ids: string[]) => Promise<void>
   showNotificationContextMenu: (payload: NotificationContextMenuPayload) => Promise<void>
   showRepoContextMenu: (payload: RepoContextMenuPayload) => Promise<void>
   clearDismissedLog: () => Promise<void>

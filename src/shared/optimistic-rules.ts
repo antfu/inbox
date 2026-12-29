@@ -81,6 +81,7 @@ export function applyOptimisticRules(
   settings: AppSettings,
   customRules: CustomRule[],
   now = Date.now(),
+  protectedItemIds?: ReadonlySet<string>,
 ): NotificationItem[] {
   if (items.length === 0)
     return []
@@ -97,7 +98,7 @@ export function applyOptimisticRules(
 
   const result: NotificationItem[] = []
   for (const item of items) {
-    const match = item.pinned
+    const rawMatch = item.pinned
       ? null
       : (
           evaluateNotificationRules(item, settings, customRules, now)
@@ -105,6 +106,9 @@ export function applyOptimisticRules(
           ?? outdatedCi?.get(item.id)
           ?? null
         )
+    const match = !settings.dryRun && protectedItemIds?.has(item.id)
+      ? null
+      : rawMatch
 
     if (settings.dryRun) {
       result.push(applyDryRunItem(item, match, settings))

@@ -76,6 +76,14 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       await syncService.enrichItems(ids)
   })
 
+  ipcMain.handle(IPC_CHANNELS.setProtectedNotificationIds, (_event, ids: string[]) => {
+    if (!Array.isArray(ids)) {
+      syncService.setProtectedNotificationIds([])
+      return
+    }
+    syncService.setProtectedNotificationIds(ids)
+  })
+
   ipcMain.handle(IPC_CHANNELS.refreshItem, (_event, id: string) => {
     syncService.queueRefreshItem(id)
   })
