@@ -14,14 +14,16 @@ import type {
 } from '../shared/types'
 import type { AuthManager } from './auth'
 import type { AppDatabase } from './database'
+import type { DefaultAppService } from './default-app'
 import type { RefinedGitHubExtensionService } from './refined-github-extension'
 import type { SummaryService } from './summary-service'
 import type { SyncService } from './sync-service'
 import type { UpdateService } from './updater'
 import type { WindowManager } from './window-manager'
-import { clipboard, ipcMain, shell } from 'electron'
+import { clipboard, ipcMain } from 'electron'
 import { IPC_CHANNELS } from '../shared/constants'
 import { getSummaryCacheKey } from '../shared/hover-preview'
+import { isHttpUrl } from '../shared/url'
 import { createItemContextMenuTemplate, createRepoContextMenuTemplate } from './context-menus'
 import { applySettingsPatch } from './database'
 
@@ -32,6 +34,7 @@ export interface IpcDependencies {
   summaryService: SummaryService
   updateService: UpdateService
   refinedGitHubExtensionService: RefinedGitHubExtensionService
+  defaultAppService: DefaultAppService
   getWindowManager: () => WindowManager
   refreshAuthAndGateway: () => Promise<AuthStatus>
   getAuthStatus: () => AuthStatus
@@ -45,6 +48,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     summaryService,
     updateService,
     refinedGitHubExtensionService,
+    defaultAppService,
     getWindowManager,
   } = deps
 
@@ -161,8 +165,8 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   }
 
   const openSafeExternalUrl = (url: string): void => {
-    if (url.startsWith('http://') || url.startsWith('https://'))
-      void shell.openExternal(url)
+    if (isHttpUrl(url))
+      void defaultAppService.openExternalUrl(url)
   }
 
   ipcMain.handle(IPC_CHANNELS.showNotificationContextMenu, (_event, payload: NotificationContextMenuPayload) => {
@@ -209,6 +213,8 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       void refinedGitHubExtensionService.syncEnabled(next.refinedGitHubExtension)
     if (partial.refinedGitHubUserscript !== undefined)
       windowManager.setRefinedGitHubUserscript(next.refinedGitHubUserscript)
+    if (partial.fallbackBrowser !== undefined)
+      void defaultAppService.refreshState()
 
     if (partial.autoDismissEnabled !== undefined || partial.dryRun !== undefined || partial.presets !== undefined) {
       syncService.reEvaluateDryRunBadges()
@@ -251,8 +257,8 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.openExternalUrl, async (_event, url: string) => {
-    if (url.startsWith('http://') || url.startsWith('https://'))
-      await shell.openExternal(url)
+    if (isHttpUrl(url))
+      await defaultAppService.openExternalUrl(url)
   })
 
   ipcMain.handle(IPC_CHANNELS.browserNavigate, (_event, action: 'back' | 'forward' | 'reload') => {
@@ -295,5 +301,17 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
 
   ipcMain.handle(IPC_CHANNELS.openRefinedGitHubOptions, async () => {
     return refinedGitHubExtensionService.openOptions()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.getDefaultAppState, async () => {
+    return defaultAppService.getState()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.registerAsDefaultGitHubApp, async () => {
+    return defaultAppService.registerAsDefaultGitHubApp()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.restoreFallbackBrowser, async () => {
+    return defaultAppService.restoreFallbackBrowser()
   })
 }

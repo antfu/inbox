@@ -242,6 +242,7 @@ export interface AppSettings {
   dryRun: boolean
   theme: ThemeMode
   openNotificationsIn: OpenNotificationsIn
+  fallbackBrowser: string | null
   grouping: GroupingMode
   hideIssueNumber: boolean
   injectMinimalCss: boolean
@@ -250,6 +251,23 @@ export interface AppSettings {
   presets: PresetRulesConfig
   refinedGitHubExtension: boolean
   refinedGitHubUserscript: RefinedGitHubUserscriptSettings
+}
+
+export interface InstalledBrowser {
+  id: string
+  name: string
+  path?: string
+}
+
+export interface DefaultAppState {
+  platform: 'darwin' | 'win32' | 'linux' | 'other'
+  isPackaged: boolean
+  isDefaultForHttp: boolean
+  currentSystemBrowser: InstalledBrowser | null
+  installedBrowsers: InstalledBrowser[]
+  fallbackBrowser: string | null
+  message?: string
+  error?: string
 }
 
 type RefinedGitHubExtensionStatus
@@ -477,11 +495,16 @@ export interface IpcApi {
   installUpdate: () => Promise<void>
   reinstallRefinedGitHubExtension: () => Promise<RefinedGitHubExtensionState>
   openRefinedGitHubOptions: () => Promise<boolean>
+  getDefaultAppState: () => Promise<DefaultAppState>
+  registerAsDefaultGitHubApp: () => Promise<DefaultAppState>
+  restoreFallbackBrowser: () => Promise<DefaultAppState>
   onNotificationsUpdated: (cb: (items: NotificationItem[]) => void) => () => void
   onDismissedUpdated: (cb: (entries: DismissedEntry[]) => void) => () => void
   onSyncStatus: (cb: (status: SyncStatus) => void) => () => void
   onUpdateStateChanged: (cb: (state: UpdateState) => void) => () => void
   onRefinedGitHubExtensionState: (cb: (state: RefinedGitHubExtensionState) => void) => () => void
+  onDefaultAppStateChanged: (cb: (state: DefaultAppState) => void) => () => void
+  onExternalGitHubUrlOpened: (cb: (url: string) => void) => () => void
   onBrowserState: (cb: (state: BrowserPaneState) => void) => () => void
   onThemeResolved: (cb: (theme: 'light' | 'dark') => void) => () => void
   onTrafficLightsChanged: (cb: (visible: boolean) => void) => () => void

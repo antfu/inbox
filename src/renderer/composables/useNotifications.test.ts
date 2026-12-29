@@ -68,6 +68,7 @@ async function mountNotifications(options: {
   browserUrl?: string
 }) {
   let shortcutMarkDoneHandler: (() => void) | null = null
+  let externalGitHubUrlOpenedHandler: ((url: string) => void) | null = null
 
   const api = {
     getInitialState: vi.fn<() => Promise<InitialStatePayload>>().mockResolvedValue({
@@ -115,6 +116,12 @@ async function mountNotifications(options: {
       }
     }),
     onTrafficLightsChanged: vi.fn(() => () => {}),
+    onExternalGitHubUrlOpened: vi.fn((cb: (url: string) => void) => {
+      externalGitHubUrlOpenedHandler = cb
+      return () => {
+        externalGitHubUrlOpenedHandler = null
+      }
+    }),
   }
 
   vi.stubGlobal('window', { api })
@@ -146,6 +153,7 @@ async function mountNotifications(options: {
     state,
     api,
     triggerShortcutMarkDone: () => shortcutMarkDoneHandler?.(),
+    triggerExternalGitHubUrlOpened: (url: string) => externalGitHubUrlOpenedHandler?.(url),
   }
 }
 
@@ -224,6 +232,24 @@ describe('useNotifications system browser mode', () => {
     expect(api.openExternalUrl).toHaveBeenCalledWith(entry.subjectUrl)
     expect(api.closeBrowserPage).not.toHaveBeenCalled()
     expect(api.openUrlInPane).not.toHaveBeenCalled()
+  })
+
+  it('clears stale notification selection when an external GitHub URL opens in the pane', async () => {
+    const first = makeItem('1')
+    const { state, api, triggerExternalGitHubUrlOpened, triggerShortcutMarkDone } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications: [first],
+    })
+
+    await state.selectNotification(first)
+    expect(state.selectedId.value).toBe(first.id)
+
+    triggerExternalGitHubUrlOpened('https://github.com/antfu/unocss/issues/42')
+    expect(state.selectedId.value).toBeNull()
+    expect(state.browserState.value.url).toBe('https://github.com/antfu/unocss/issues/42')
+
+    triggerShortcutMarkDone()
+    expect(api.markDone).not.toHaveBeenCalled()
   })
 })
 

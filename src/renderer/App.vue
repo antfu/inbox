@@ -28,6 +28,8 @@ const {
   syncStatus,
   updateState,
   refinedGitHubExtensionState,
+  defaultAppState,
+  defaultAppBusy,
   browserState,
   resolvedTheme,
   hasTrafficLights,
@@ -75,6 +77,9 @@ const {
   installUpdate,
   reinstallRefinedGitHubExtension,
   openRefinedGitHubOptions,
+  refreshDefaultAppState,
+  registerAsDefaultGitHubApp,
+  restoreFallbackBrowser,
 } = useNotifications()
 
 const settingsOpen = shallowRef(false)
@@ -131,6 +136,7 @@ const shouldShowBrowserView = computed(() => {
 let resizeObserver: ResizeObserver | null = null
 let offOpenSettings: (() => void) | null = null
 let offContextMenuAction: (() => void) | null = null
+let offExternalGitHubUrlOpened: (() => void) | null = null
 
 function syncBrowserBounds(): void {
   const el = viewportRef.value
@@ -287,6 +293,11 @@ watch([activeTab, subjectType, searchQuery], () => {
   hideHoverPreview()
 })
 
+watch(settingsOpen, (open) => {
+  if (open)
+    void refreshDefaultAppState()
+})
+
 onMounted(() => {
   window.addEventListener('resize', syncBrowserBounds)
   if (viewportRef.value) {
@@ -298,6 +309,13 @@ onMounted(() => {
       hideHoverPreview()
       pendingUnsubscribe.value = null
       openSettings()
+    })
+  }
+  if (typeof window.api.onExternalGitHubUrlOpened === 'function') {
+    offExternalGitHubUrlOpened = window.api.onExternalGitHubUrlOpened(() => {
+      settingsOpen.value = false
+      pendingUnsubscribe.value = null
+      hideHoverPreview()
     })
   }
   if (typeof window.api.onContextMenuAction === 'function') {
@@ -334,6 +352,8 @@ onBeforeUnmount(() => {
   offOpenSettings = null
   offContextMenuAction?.()
   offContextMenuAction = null
+  offExternalGitHubUrlOpened?.()
+  offExternalGitHubUrlOpened = null
 })
 </script>
 
@@ -517,6 +537,8 @@ onBeforeUnmount(() => {
       :update-state="updateState"
       :refined-github-extension-state="refinedGitHubExtensionState"
       :initial-section="settingsInitialSection"
+      :default-app-state="defaultAppState"
+      :default-app-busy="defaultAppBusy"
       @close="settingsOpen = false"
       @update-settings="updateSettings"
       @save-custom-rules="saveCustomRules"
@@ -528,6 +550,9 @@ onBeforeUnmount(() => {
       @install-update="installUpdate"
       @reinstall-refined-github-extension="reinstallRefinedGitHubExtension"
       @open-refined-github-options="openRefinedGitHubOptions"
+      @register-default-github-app="registerAsDefaultGitHubApp"
+      @restore-fallback-browser="restoreFallbackBrowser"
+      @refresh-default-app="refreshDefaultAppState"
     />
 
     <UnsubscribeConfirmModal

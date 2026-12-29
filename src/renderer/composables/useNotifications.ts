@@ -5,6 +5,7 @@ import type {
   BrowserPaneState,
   CategoryCounts,
   CustomRule,
+  DefaultAppState,
   DismissedEntry,
   FilterTab,
   NotificationCategory,
@@ -81,6 +82,8 @@ export function useNotifications() {
     status: 'disabled',
     enabled: DEFAULT_SETTINGS.refinedGitHubExtension,
   })
+  const defaultAppState = shallowRef<DefaultAppState | null>(null)
+  const defaultAppBusy = shallowRef(false)
   const browserState = shallowRef<BrowserPaneState>({ ...EMPTY_BROWSER_STATE })
   const resolvedTheme = shallowRef<'light' | 'dark'>('light')
   const lastKnownSystemTheme = shallowRef<'light' | 'dark' | null>(null)
@@ -718,6 +721,51 @@ export function useNotifications() {
     await window.api.openRefinedGitHubOptions()
   }
 
+  function applyDefaultAppState(state: DefaultAppState): void {
+    defaultAppState.value = state
+    if (state.fallbackBrowser !== settings.value.fallbackBrowser && state.fallbackBrowser !== null) {
+      settings.value = {
+        ...settings.value,
+        fallbackBrowser: state.fallbackBrowser,
+      }
+    }
+  }
+
+  async function refreshDefaultAppState(): Promise<void> {
+    if (typeof window.api.getDefaultAppState !== 'function')
+      return
+    try {
+      applyDefaultAppState(await window.api.getDefaultAppState())
+    }
+    catch {
+      // ignore transient IPC errors
+    }
+  }
+
+  async function registerAsDefaultGitHubApp(): Promise<void> {
+    if (defaultAppBusy.value || typeof window.api.registerAsDefaultGitHubApp !== 'function')
+      return
+    defaultAppBusy.value = true
+    try {
+      applyDefaultAppState(await window.api.registerAsDefaultGitHubApp())
+    }
+    finally {
+      defaultAppBusy.value = false
+    }
+  }
+
+  async function restoreFallbackBrowser(): Promise<void> {
+    if (defaultAppBusy.value || typeof window.api.restoreFallbackBrowser !== 'function')
+      return
+    defaultAppBusy.value = true
+    try {
+      applyDefaultAppState(await window.api.restoreFallbackBrowser())
+    }
+    finally {
+      defaultAppBusy.value = false
+    }
+  }
+
   const unsubscribers: Array<() => void> = []
   let disposed = false
 
@@ -771,6 +819,26 @@ export function useNotifications() {
       )
     }
 
+    if (typeof window.api.onDefaultAppStateChanged === 'function') {
+      unsubscribers.push(
+        window.api.onDefaultAppStateChanged((state) => {
+          applyDefaultAppState(state)
+        }),
+      )
+    }
+
+    if (typeof window.api.onExternalGitHubUrlOpened === 'function') {
+      unsubscribers.push(
+        window.api.onExternalGitHubUrlOpened((url) => {
+          triggerRefreshItem(leaveTracker.leaveCurrent())
+          selectedId.value = null
+          selectedDismissedEntry.value = null
+          selectedBrowserRepo.value = null
+          beginOptimisticTransition(url)
+        }),
+      )
+    }
+
     const initial = await window.api.getInitialState()
     if (disposed)
       return
@@ -819,6 +887,8 @@ export function useNotifications() {
     syncStatus,
     updateState,
     refinedGitHubExtensionState,
+    defaultAppState,
+    defaultAppBusy,
     browserState,
     resolvedTheme,
     hasTrafficLights,
@@ -866,5 +936,8 @@ export function useNotifications() {
     installUpdate,
     reinstallRefinedGitHubExtension,
     openRefinedGitHubOptions,
+    refreshDefaultAppState,
+    registerAsDefaultGitHubApp,
+    restoreFallbackBrowser,
   }
 }

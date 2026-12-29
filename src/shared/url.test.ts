@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   apiUrlToWebUrl,
+  classifyIncomingUrl,
+  extractIncomingUrlFromArgv,
   extractWorkflowRunRef,
   isGitHubUrl,
+  isHttpUrl,
   resolveNotificationWebUrl,
   resolveSubjectNumber,
   stripNotificationReferrer,
@@ -123,5 +126,118 @@ describe('url helpers', () => {
       subjectUrl: 'https://example.com/vite-pwa/astro/actions/runs/123',
       apiSubjectUrl: 'not-a-url',
     })).toBeNull()
+  })
+
+  it('validates HTTP(S) URLs strictly', () => {
+    expect(isHttpUrl('https://github.com/antfu/inbox')).toBe(true)
+    expect(isHttpUrl('http://localhost:3000/callback')).toBe(true)
+    expect(isHttpUrl('antfu-inbox://open?url=https://github.com')).toBe(false)
+    expect(isHttpUrl('javascript:alert(1)')).toBe(false)
+    expect(isHttpUrl('file:///etc/passwd')).toBe(false)
+    expect(isHttpUrl('not a url')).toBe(false)
+  })
+
+  it('routes GitHub web URLs to Inbox while excluding OAuth, SSO, API, and docs flows', () => {
+    expect(classifyIncomingUrl('https://github.com/antfu/inbox/pull/18')).toEqual({
+      action: 'open-in-inbox',
+      url: 'https://github.com/antfu/inbox/pull/18',
+      source: 'web',
+    })
+
+    expect(classifyIncomingUrl('https://www.github.com/antfu/inbox/issues/1')).toEqual({
+      action: 'open-in-inbox',
+      url: 'https://www.github.com/antfu/inbox/issues/1',
+      source: 'web',
+    })
+
+    expect(classifyIncomingUrl('https://gist.github.com/antfu/abcdef1234')).toEqual({
+      action: 'open-in-inbox',
+      url: 'https://gist.github.com/antfu/abcdef1234',
+      source: 'web',
+    })
+
+    const excludedToFallback = [
+      'https://github.com/login',
+      'https://github.com/login/oauth/authorize?client_id=abc&redirect_uri=http://localhost:3000',
+      'https://github.com/login/device',
+      'https://github.com/logout',
+      'https://github.com/session',
+      'https://github.com/sessions/two-factor',
+      'https://github.com/signup',
+      'https://github.com/password_reset',
+      'https://github.com/orgs/vercel/sso?return_to=https://github.com',
+      'https://github.com/enterprises/acme/saml/initiate',
+      'https://github.com/antfu/inbox?SAMLRequest=xyz',
+      'https://github.com/antfu/inbox?client_id=abc&redirect_uri=https://app.example.com/cb',
+      'https://api.github.com/repos/antfu/inbox',
+      'https://docs.github.com/en/get-started',
+      'https://raw.githubusercontent.com/antfu/inbox/main/README.md',
+      'https://example.com/hello',
+    ]
+
+    for (const url of excludedToFallback) {
+      expect(classifyIncomingUrl(url)).toEqual({
+        action: 'open-fallback',
+        url,
+      })
+    }
+  })
+
+  it('unwraps antfu-inbox:// deep links safely and rejects unsafe schemes', () => {
+    expect(
+      classifyIncomingUrl('antfu-inbox://open?url=https%3A%2F%2Fgithub.com%2Fantfu%2Finbox%2Fpull%2F5'),
+    ).toEqual({
+      action: 'open-in-inbox',
+      url: 'https://github.com/antfu/inbox/pull/5',
+      source: 'deep-link',
+    })
+
+    expect(
+      classifyIncomingUrl('antfu-inbox:///open?url=https%3A%2F%2Fgithub.com%2Fantfu%2Finbox'),
+    ).toEqual({
+      action: 'open-in-inbox',
+      url: 'https://github.com/antfu/inbox',
+      source: 'deep-link',
+    })
+
+    expect(
+      classifyIncomingUrl('antfu-inbox://github.com/antfu/inbox/issues/12?tab=1#top'),
+    ).toEqual({
+      action: 'open-in-inbox',
+      url: 'https://github.com/antfu/inbox/issues/12?tab=1#top',
+      source: 'deep-link',
+    })
+
+    expect(
+      classifyIncomingUrl('antfu-inbox://open?url=https%3A%2F%2Fexample.com%2Fdocs'),
+    ).toEqual({
+      action: 'open-fallback',
+      url: 'https://example.com/docs',
+    })
+
+    expect(
+      classifyIncomingUrl('antfu-inbox://open?url=https%3A%2F%2Fgithub.com%2Flogin%2Foauth%2Fauthorize'),
+    ).toEqual({
+      action: 'open-fallback',
+      url: 'https://github.com/login/oauth/authorize',
+    })
+
+    expect(classifyIncomingUrl('antfu-inbox://open?url=javascript:alert(1)')).toEqual({ action: 'ignore' })
+    expect(classifyIncomingUrl('antfu-inbox://open?url=file:///etc/passwd')).toEqual({ action: 'ignore' })
+    expect(classifyIncomingUrl('antfu-inbox://open')).toEqual({ action: 'ignore' })
+    expect(classifyIncomingUrl('javascript:alert(1)')).toEqual({ action: 'ignore' })
+    expect(classifyIncomingUrl('')).toEqual({ action: 'ignore' })
+  })
+
+  it('extracts incoming URLs from argv while skipping executable and CLI flags', () => {
+    expect(extractIncomingUrlFromArgv(['/usr/bin/inbox', '--inspect', 'https://github.com/antfu/inbox'])).toBe(
+      'https://github.com/antfu/inbox',
+    )
+    expect(extractIncomingUrlFromArgv([
+      'C:\\Inbox\\Inbox.exe',
+      'antfu-inbox://open?url=https%3A%2F%2Fgithub.com%2Fantfu%2Finbox',
+    ])).toBe('antfu-inbox://open?url=https%3A%2F%2Fgithub.com%2Fantfu%2Finbox')
+    expect(extractIncomingUrlFromArgv(['/usr/bin/inbox', '--dev', 'antfu-inbox://open?url=javascript:alert(1)'])).toBeNull()
+    expect(extractIncomingUrlFromArgv(['https://github.com/antfu/inbox'])).toBeNull()
   })
 })

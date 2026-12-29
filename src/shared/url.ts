@@ -1,4 +1,5 @@
 import type { SubjectKind } from './types'
+import { INBOX_PROTOCOL } from './constants'
 
 export interface SubjectUrlInput {
   repoOwner: string
@@ -146,16 +147,168 @@ export function resolveNotificationWebUrl(input: SubjectUrlInput): string {
   return repoBase
 }
 
+export function isHttpUrl(rawUrl: string): boolean {
+  try {
+    const { protocol } = new URL(rawUrl)
+    return protocol === 'https:' || protocol === 'http:'
+  }
+  catch {
+    return false
+  }
+}
+
 export function isGitHubUrl(rawUrl: string): boolean {
   try {
     const { hostname, protocol } = new URL(rawUrl)
     if (protocol !== 'https:' && protocol !== 'http:')
       return false
-    return hostname === 'github.com'
-      || hostname.endsWith('.github.com')
-      || hostname === 'gist.github.com'
+    const host = hostname.toLowerCase()
+    return host === 'github.com'
+      || host.endsWith('.github.com')
+      || host === 'gist.github.com'
   }
   catch {
     return false
   }
+}
+
+const INTERCEPTABLE_GITHUB_HOSTS = new Set([
+  'github.com',
+  'www.github.com',
+  'gist.github.com',
+])
+
+const EXCLUDED_GITHUB_ROOT_SEGMENTS = new Set([
+  'login',
+  'logout',
+  'session',
+  'sessions',
+  'signup',
+  'join',
+  'password_reset',
+])
+
+const EXCLUDED_GITHUB_SCOPED_ROOTS = new Set([
+  'orgs',
+  'enterprises',
+  'businesses',
+])
+
+const EXCLUDED_GITHUB_SCOPED_SEGMENTS = new Set([
+  'sso',
+  'saml',
+])
+
+type IncomingUrlRoute
+  = | { action: 'open-in-inbox', url: string, source: 'deep-link' | 'web' }
+    | { action: 'open-fallback', url: string }
+    | { action: 'ignore' }
+
+function isExcludedGitHubAuthOrOAuthUrl(parsed: URL): boolean {
+  const { pathname, searchParams } = parsed
+  if (searchParams.has('SAMLRequest') || searchParams.has('SAMLResponse'))
+    return true
+  if (searchParams.has('client_id') && searchParams.has('redirect_uri'))
+    return true
+
+  const segments = pathname
+    .split('/')
+    .filter(Boolean)
+    .map(segment => segment.toLowerCase())
+
+  if (segments.length === 0)
+    return false
+
+  if (EXCLUDED_GITHUB_ROOT_SEGMENTS.has(segments[0]))
+    return true
+
+  return EXCLUDED_GITHUB_SCOPED_ROOTS.has(segments[0])
+    && segments.length >= 3
+    && EXCLUDED_GITHUB_SCOPED_SEGMENTS.has(segments[2])
+}
+
+function shouldOpenWebUrlInInbox(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+      return false
+    const host = parsed.hostname.toLowerCase()
+    if (!INTERCEPTABLE_GITHUB_HOSTS.has(host))
+      return false
+    if (host !== 'gist.github.com' && isExcludedGitHubAuthOrOAuthUrl(parsed))
+      return false
+    return true
+  }
+  catch {
+    return false
+  }
+}
+
+function unwrapInboxDeepLink(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol.toLowerCase() !== `${INBOX_PROTOCOL}:`)
+      return null
+
+    const host = parsed.hostname.toLowerCase()
+    const pathSegments = parsed.pathname.split('/').filter(Boolean)
+    const isOpenCommand = host === 'open' || (host === '' && pathSegments[0]?.toLowerCase() === 'open')
+
+    if (isOpenCommand) {
+      const target = parsed.searchParams.get('url')?.trim()
+      if (!target || !isHttpUrl(target))
+        return null
+      return new URL(target).toString()
+    }
+
+    if (host && host.includes('.')) {
+      const candidate = `https://${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`
+      if (!isHttpUrl(candidate))
+        return null
+      return new URL(candidate).toString()
+    }
+
+    return null
+  }
+  catch {
+    return null
+  }
+}
+
+export function classifyIncomingUrl(rawUrl: string): IncomingUrlRoute {
+  const trimmed = rawUrl.trim()
+  if (!trimmed)
+    return { action: 'ignore' }
+
+  if (trimmed.toLowerCase().startsWith(`${INBOX_PROTOCOL}:`)) {
+    const unwrapped = unwrapInboxDeepLink(trimmed)
+    if (!unwrapped)
+      return { action: 'ignore' }
+    if (shouldOpenWebUrlInInbox(unwrapped))
+      return { action: 'open-in-inbox', url: unwrapped, source: 'deep-link' }
+    return { action: 'open-fallback', url: unwrapped }
+  }
+
+  if (!isHttpUrl(trimmed))
+    return { action: 'ignore' }
+
+  if (shouldOpenWebUrlInInbox(trimmed))
+    return { action: 'open-in-inbox', url: trimmed, source: 'web' }
+
+  return { action: 'open-fallback', url: trimmed }
+}
+
+export function extractIncomingUrlFromArgv(argv: readonly string[]): string | null {
+  for (let i = 1; i < argv.length; i++) {
+    const arg = argv[i]?.trim()
+    if (!arg || arg.startsWith('-'))
+      continue
+    const lower = arg.toLowerCase()
+    const hasSupportedScheme = lower.startsWith(`${INBOX_PROTOCOL}:`)
+      || lower.startsWith('https://')
+      || lower.startsWith('http://')
+    if (hasSupportedScheme && classifyIncomingUrl(arg).action !== 'ignore')
+      return arg
+  }
+  return null
 }

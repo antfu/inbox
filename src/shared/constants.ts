@@ -4,6 +4,8 @@ import { DEFAULT_ROW_DISPLAY_SETTINGS } from './row-display'
 
 export const APP_TITLE = 'Inbox'
 export const APP_IDENTIFIER = 'antfu-inbox'
+export const APP_BUNDLE_ID = 'me.antfu.inbox'
+export const INBOX_PROTOCOL = 'antfu-inbox'
 export const APP_DATA_DIR_NAME = '.antfu-inbox'
 export const APP_REPO_OWNER = 'antfu'
 export const APP_REPO_NAME = 'inbox'
@@ -22,6 +24,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dryRun: true,
   theme: 'system',
   openNotificationsIn: 'built-in',
+  fallbackBrowser: null,
   grouping: 'repo',
   hideIssueNumber: true,
   injectMinimalCss: true,
@@ -154,11 +157,16 @@ export const IPC_CHANNELS = {
   installUpdate: 'updater:install',
   reinstallRefinedGitHubExtension: 'extension:refined-github:reinstall',
   openRefinedGitHubOptions: 'extensions:open-refined-github-options',
+  getDefaultAppState: 'default-app:get-state',
+  registerAsDefaultGitHubApp: 'default-app:register',
+  restoreFallbackBrowser: 'default-app:restore',
   eventNotificationsUpdated: 'event:notifications-updated',
   eventDismissedUpdated: 'event:dismissed-updated',
   eventSyncStatus: 'event:sync-status',
   eventUpdateStateChanged: 'event:update-state-changed',
   eventRefinedGitHubExtensionState: 'event:refined-github-extension-state',
+  eventDefaultAppStateChanged: 'event:default-app-state-changed',
+  eventExternalGitHubUrlOpened: 'event:external-github-url-opened',
   eventBrowserState: 'event:browser-state',
   eventThemeResolved: 'event:theme-resolved',
   eventTrafficLightsChanged: 'event:traffic-lights-changed',

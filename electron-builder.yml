@@ -1,6 +1,11 @@
 appId: me.antfu.inbox
 productName: Inbox
 afterPack: ./build/after-pack.mjs
+protocols:
+  - name: Inbox URL
+    schemes:
+      - antfu-inbox
+    role: Viewer
 electronLanguages:
   - en
 directories:
@@ -35,6 +40,28 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   notarize: true
+  protocols:
+    - name: Inbox URL
+      schemes:
+        - antfu-inbox
+      role: Viewer
+    - name: Web URL
+      schemes:
+        - http
+        - https
+      role: Viewer
+  extendInfo:
+    CFBundleDocumentTypes:
+      - CFBundleTypeName: HTML document
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes:
+          - public.html
+      - CFBundleTypeName: XHTML document
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes:
+          - public.xhtml
 win:
   icon: build/icon.ico
   artifactName: ${productName}-${version}-win-${arch}.${ext}
@@ -47,6 +74,10 @@ linux:
   executableName: antfu-inbox
   artifactName: ${productName}-${version}-linux-${arch}.${ext}
   category: Development
+  mimeTypes:
+    - x-scheme-handler/antfu-inbox
+    - x-scheme-handler/http
+    - x-scheme-handler/https
   target:
     - AppImage
     - deb

@@ -37,6 +37,15 @@ function normalizeOpenNotificationsIn(value: unknown): OpenNotificationsIn {
     : 'built-in'
 }
 
+function normalizeFallbackBrowser(value: unknown): string | null {
+  if (typeof value !== 'string')
+    return null
+  const trimmed = value.trim()
+  return trimmed.length > 0
+    ? trimmed
+    : null
+}
+
 export function applySettingsPatch(
   current: AppSettings,
   partial: Partial<AppSettings>,
@@ -56,6 +65,9 @@ export function applySettingsPatch(
     openNotificationsIn: partial.openNotificationsIn !== undefined
       ? normalizeOpenNotificationsIn(partial.openNotificationsIn)
       : current.openNotificationsIn,
+    fallbackBrowser: partial.fallbackBrowser !== undefined
+      ? normalizeFallbackBrowser(partial.fallbackBrowser)
+      : current.fallbackBrowser,
     showReactions: nextRowDisplay.reactions,
     rowDisplay: nextRowDisplay,
     presets: partial.presets
@@ -290,6 +302,7 @@ export class AppDatabase {
             ? parsed.dryRun
             : false,
           openNotificationsIn: normalizeOpenNotificationsIn(parsed.openNotificationsIn),
+          fallbackBrowser: normalizeFallbackBrowser(parsed.fallbackBrowser),
           showReactions: rowDisplay.reactions,
           rowDisplay,
           presets: {
@@ -315,6 +328,7 @@ export class AppDatabase {
     const normalized: AppSettings = {
       ...settings,
       openNotificationsIn: normalizeOpenNotificationsIn(settings.openNotificationsIn),
+      fallbackBrowser: normalizeFallbackBrowser(settings.fallbackBrowser),
     }
     this.stmtSetKv.run('settings', JSON.stringify(normalized))
     this.cachedSettings = cloneSettings(normalized)
