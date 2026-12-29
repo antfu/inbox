@@ -37,9 +37,20 @@ mac:
   notarize: true
 win:
   icon: build/icon.ico
+  artifactName: ${productName}-${version}-win-${arch}.${ext}
+  target: nsis
+nsis:
+  buildUniversalInstaller: false
+  differentialPackage: true
 linux:
   icon: build/icon.png
   executableName: antfu-inbox
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+  category: Development
+  target:
+    - AppImage
+    - deb
+    - rpm
 dmg:
   title: Inbox
   format: UDBZ

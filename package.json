@@ -14,7 +14,10 @@
   "scripts": {
     "build": "electron-vite build",
     "dev": "electron-vite dev",
-    "dist": "pnpm run build && electron-builder --mac",
+    "dist": "pnpm run dist:mac",
+    "dist:mac": "pnpm run build && electron-builder --mac --publish never",
+    "dist:win": "pnpm run build && electron-builder --win --x64 --arm64 --publish never",
+    "dist:linux": "pnpm run build && electron-builder --linux --x64 --arm64 --publish never",
     "knip": "knip",
     "lint": "eslint --cache",
     "preview": "electron-vite preview",

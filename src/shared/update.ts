@@ -130,6 +130,42 @@ function isArchNeutralDmg(name: string): boolean {
   return !ARM64_TOKEN_RE.test(name) && !X64_TOKEN_RE.test(name) && !UNIVERSAL_TOKEN_RE.test(name)
 }
 
+function architectureMatcher(arch: string) {
+  const normalizedArch = arch.toLowerCase()
+  return normalizedArch === 'arm64' || normalizedArch === 'aarch64'
+    ? ARM64_TOKEN_RE
+    : normalizedArch === 'x64' || normalizedArch === 'x86_64' || normalizedArch === 'amd64'
+      ? X64_TOKEN_RE
+      : null
+}
+
+export function pickInstallerAsset(
+  assets: readonly GitHubReleaseAsset[],
+  platform: string,
+  arch: string,
+  linuxExtension: string | null = null,
+): GitHubReleaseAsset | null {
+  if (platform === 'darwin')
+    return pickMacDmgAsset(assets, arch)
+
+  let extension: string | null = null
+  if (platform === 'win32')
+    extension = 'exe'
+  else if (platform === 'linux')
+    extension = linuxExtension
+
+  const matcher = architectureMatcher(arch)
+  if (!matcher || !extension)
+    return null
+
+  const normalizedSuffix = `.${extension.toLowerCase()}`
+  return assets.find(asset =>
+    asset.name.toLowerCase().endsWith(normalizedSuffix)
+    && matcher.test(asset.name)
+    && isHttpUrl(asset.browser_download_url),
+  ) ?? null
+}
+
 export function pickMacDmgAsset(
   assets: readonly GitHubReleaseAsset[],
   arch: string,
@@ -140,13 +176,7 @@ export function pickMacDmgAsset(
   if (dmgs.length === 0)
     return null
 
-  const normalizedArch = arch.toLowerCase()
-  const exactMatcher = normalizedArch === 'arm64' || normalizedArch === 'aarch64'
-    ? ARM64_TOKEN_RE
-    : normalizedArch === 'x64' || normalizedArch === 'x86_64' || normalizedArch === 'amd64'
-      ? X64_TOKEN_RE
-      : null
-
+  const exactMatcher = architectureMatcher(arch)
   if (exactMatcher) {
     const exact = dmgs.find(asset => exactMatcher.test(asset.name))
     if (exact)

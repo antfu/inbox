@@ -1,6 +1,8 @@
 // @env node
 import type { UpdateState } from '../shared/types'
 import type { GitHubReleasePayload } from '../shared/update'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import process from 'node:process'
 import {
   APP_REPO_NAME,
@@ -15,6 +17,7 @@ import {
   isNewerVersion,
   isUnsignedMacUpdateError,
   normalizeVersion,
+  pickInstallerAsset,
   pickMacDmgAsset,
 } from '../shared/update'
 
@@ -48,6 +51,7 @@ export interface UpdateServiceOptions {
   isPackaged: boolean
   platform?: NodeJS.Platform
   arch?: string
+  resourcesPath?: string
   repoOwner?: string
   repoName?: string
   autoCheck?: boolean
@@ -56,6 +60,23 @@ export interface UpdateServiceOptions {
   fetchFn?: typeof fetch
   loadAutoUpdater?: () => Promise<AutoUpdaterLike | null>
   onStateChange?: (state: UpdateState) => void
+}
+
+// Match electron-updater's package-type marker written by electron-builder.
+function linuxInstallerExtension(resourcesPath?: string): 'AppImage' | 'deb' | 'rpm' | null {
+  if (process.env.APPIMAGE)
+    return 'AppImage'
+  if (!resourcesPath)
+    return null
+  try {
+    const type = readFileSync(join(resourcesPath, 'package-type'), 'utf8').trim()
+    return type === 'deb' || type === 'rpm'
+      ? type
+      : null
+  }
+  catch {
+    return null
+  }
 }
 
 async function defaultLoadAutoUpdater(): Promise<AutoUpdaterLike | null> {
@@ -85,6 +106,7 @@ export class UpdateService {
   private readonly isPackaged: boolean
   private readonly platform: NodeJS.Platform
   private readonly arch: string
+  private readonly resourcesPath?: string
   private readonly repoOwner: string
   private readonly repoName: string
   private readonly autoCheck: boolean
@@ -111,6 +133,9 @@ export class UpdateService {
     this.isPackaged = options.isPackaged
     this.platform = options.platform ?? process.platform
     this.arch = options.arch ?? process.arch
+    this.resourcesPath = 'resourcesPath' in options
+      ? options.resourcesPath
+      : process.resourcesPath
     this.repoOwner = options.repoOwner ?? APP_REPO_OWNER
     this.repoName = options.repoName ?? APP_REPO_NAME
     this.autoCheck = options.autoCheck ?? options.isPackaged
@@ -208,8 +233,12 @@ export class UpdateService {
     if (!updater)
       return null
 
+    const linuxPackageType = this.platform === 'linux'
+      ? linuxInstallerExtension(this.resourcesPath)
+      : null
     updater.autoDownload = false
-    updater.autoInstallOnAppQuit = true
+    // DEB/RPM installs invoke pkexec/sudo; require explicit "Restart to update" rather than prompting on normal quit.
+    updater.autoInstallOnAppQuit = linuxPackageType !== 'deb' && linuxPackageType !== 'rpm'
     updater.setFeedURL({
       provider: 'github',
       owner: this.repoOwner,
@@ -358,9 +387,10 @@ export class UpdateService {
 
     const latestVersion = normalizeVersion(release.tag_name)
     const releaseUrl = release.html_url || buildReleaseTagUrl(latestVersion, this.repoOwner, this.repoName)
-    const downloadAsset = this.platform === 'darwin'
-      ? pickMacDmgAsset(release.assets ?? [], this.arch)
+    const extension = this.platform === 'linux'
+      ? linuxInstallerExtension(this.resourcesPath)
       : null
+    const downloadAsset = pickInstallerAsset(release.assets ?? [], this.platform, this.arch, extension)
 
     if (isNewerVersion(latestVersion, this.currentVersion)) {
       return {
@@ -432,7 +462,7 @@ export class UpdateService {
       return this.getState()
     }
     catch (error) {
-      if (isUnsignedMacUpdateError(error))
+      if (this.platform === 'darwin' && isUnsignedMacUpdateError(error))
         return this.fallbackAfterUnsignedDownload(beforeDownload)
 
       return this.setState({
