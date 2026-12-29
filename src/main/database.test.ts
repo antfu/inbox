@@ -27,8 +27,9 @@ describe('appDatabase', () => {
 
     const initial = db.getSettings()
     expect(initial.autoDismissEnabled).toBe(true)
-    db.saveSettings({ ...initial, dryRun: true })
-    expect(db.getSettings().dryRun).toBe(true)
+    expect(initial.dryRun).toBe(true)
+    db.saveSettings({ ...initial, dryRun: false })
+    expect(db.getSettings().dryRun).toBe(false)
 
     const item: NotificationItem = {
       id: 'n1',
@@ -281,8 +282,8 @@ describe('appDatabase', () => {
 
     // Mutating returned settings/rules must not corrupt the internal cache
     const settings = db.getSettings()
-    settings.dryRun = true
-    expect(db.getSettings().dryRun).toBe(false)
+    settings.dryRun = false
+    expect(db.getSettings().dryRun).toBe(true)
 
     db.saveCustomRules([
       {
@@ -490,5 +491,36 @@ describe('appDatabase', () => {
       openNotificationsIn: 'elsewhere' as OpenNotificationsIn,
     })
     expect(db.getSettings().openNotificationsIn).toBe('built-in')
+  })
+
+  it('defaults fresh installs to dry-run mode while preserving existing persisted dryRun preferences', () => {
+    const db = createDb()
+
+    // Fresh install (no persisted settings row in kv) defaults to dry-run preview
+    const fresh = db.getSettings()
+    expect(fresh.autoDismissEnabled).toBe(true)
+    expect(fresh.dryRun).toBe(true)
+
+    // Existing persisted settings with explicit dryRun: false stay live
+    db.saveSettings({ ...fresh, dryRun: false })
+    expect(db.getSettings().dryRun).toBe(false)
+
+    // Existing persisted settings with explicit dryRun: true stay in dry-run
+    db.saveSettings({ ...fresh, dryRun: true })
+    expect(db.getSettings().dryRun).toBe(true)
+
+    // Legacy/partial persisted settings without an explicit dryRun key preserve the pre-change live default
+    db.setKv('settings', JSON.stringify({
+      autoDismissEnabled: true,
+      theme: 'dark',
+    }))
+    const legacy = db.getSettings()
+    expect(legacy.autoDismissEnabled).toBe(true)
+    expect(legacy.theme).toBe('dark')
+    expect(legacy.dryRun).toBe(false)
+
+    // Corrupted JSON falls back safely to dry-run mode
+    db.setKv('settings', '{not-valid-json')
+    expect(db.getSettings().dryRun).toBe(true)
   })
 })

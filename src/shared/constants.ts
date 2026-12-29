@@ -19,7 +19,7 @@ const DEFAULT_DEPENDENCY_BOT_LOGINS: string[] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   autoDismissEnabled: true,
-  dryRun: false,
+  dryRun: true,
   theme: 'system',
   openNotificationsIn: 'built-in',
   grouping: 'repo',

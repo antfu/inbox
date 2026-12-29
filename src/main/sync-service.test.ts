@@ -16,9 +16,18 @@ import {
 
 const openDbs: AppDatabase[] = []
 
-function makeDb(): AppDatabase {
+function makeFreshDb(): AppDatabase {
   const db = new AppDatabase(':memory:')
   openDbs.push(db)
+  return db
+}
+
+function makeDb(): AppDatabase {
+  const db = makeFreshDb()
+  db.saveSettings({
+    ...db.getSettings(),
+    dryRun: false,
+  })
   return db
 }
 
@@ -209,6 +218,107 @@ describe('syncService', () => {
 
     expect(markDone).not.toHaveBeenCalled()
     expect(db.getNotifications()[0]?.dryRunMatch?.ruleId).toBe('preset:dependency-bots')
+  })
+
+  it('defaults fresh installs to dry-run on first sync without mutating GitHub until live mode is enabled', async () => {
+    const db = makeFreshDb()
+    expect(db.getKv('settings')).toBeNull()
+    expect(db.getSettings().dryRun).toBe(true)
+
+    const botPr: NotificationItem = {
+      id: 'fresh-bot-1',
+      repoOwner: 'antfu',
+      repoName: 'unocss',
+      repoFullName: 'antfu/unocss',
+      title: 'chore(deps): update dependency vite to v8',
+      reason: 'subscribed',
+      unread: true,
+      subjectKind: 'pull_request',
+      subjectNumber: 101,
+      subjectUrl: 'https://github.com/antfu/unocss/pull/101',
+      updatedAt: '2026-12-22T10:00:00.000Z',
+      pinned: false,
+    }
+    const mergedPr: NotificationItem = {
+      id: 'fresh-merged-1',
+      repoOwner: 'antfu',
+      repoName: 'unocss',
+      repoFullName: 'antfu/unocss',
+      title: 'Fix typo',
+      reason: 'subscribed',
+      unread: true,
+      subjectKind: 'pull_request',
+      subjectNumber: 102,
+      subjectUrl: 'https://github.com/antfu/unocss/pull/102',
+      updatedAt: '2026-12-22T10:01:00.000Z',
+      pinned: false,
+    }
+
+    const markDone = vi.fn().mockResolvedValue(undefined)
+    const markRead = vi.fn().mockResolvedValue(undefined)
+    const unsubscribe = vi.fn().mockResolvedValue(undefined)
+    const gateway: GitHubGateway = {
+      getViewer: vi.fn().mockResolvedValue({ login: 'antfu' }),
+      listAllNotifications: vi.fn().mockResolvedValue({
+        items: [botPr, mergedPr],
+        throttled: false,
+      }),
+      enrichThreads: vi.fn().mockImplementation(async (targets: NotificationItem[]) => {
+        const map = new Map<string, ThreadEnrichment>()
+        for (const t of targets) {
+          const key = getEnrichmentCacheKey(t)!
+          map.set(key, {
+            state: t.id === 'fresh-merged-1'
+              ? 'merged'
+              : 'open',
+            participants: [],
+            fetchedAt: Date.now(),
+            updatedAt: t.updatedAt,
+          })
+        }
+        return map
+      }),
+      markRead,
+      markDone,
+      unsubscribe,
+    }
+
+    const service = new SyncService(db, {
+      onNotifications: vi.fn(),
+      onDismissed: vi.fn(),
+      onSyncStatus: vi.fn(),
+      onUnreadCount: vi.fn(),
+    }, { mutationPacingMs: 0 })
+    service.setGateway(gateway)
+
+    // Initial sync and lazy enrichment MUST NOT call GitHub mutations on a fresh install
+    await service.sync(true)
+    await service.enrichItems(['fresh-bot-1', 'fresh-merged-1'])
+
+    expect(markDone).not.toHaveBeenCalled()
+    expect(markRead).not.toHaveBeenCalled()
+    expect(unsubscribe).not.toHaveBeenCalled()
+    expect(db.getDismissedLog()).toHaveLength(0)
+
+    const previewed = db.getNotifications()
+    expect(previewed).toHaveLength(2)
+    expect(previewed.find(item => item.id === 'fresh-bot-1')?.dryRunMatch?.ruleId).toBe('preset:dependency-bots')
+    expect(previewed.find(item => item.id === 'fresh-merged-1')?.dryRunMatch?.ruleId).toBe('preset:closed-or-merged')
+
+    // Opting into live auto-dismiss clears preview badges and dismisses matched notifications
+    db.saveSettings({
+      ...db.getSettings(),
+      dryRun: false,
+    })
+    service.reEvaluateDryRunBadges()
+    await service.autoDismissCached()
+    service.stopPolling()
+
+    expect(markDone).toHaveBeenCalledTimes(2)
+    expect(markDone).toHaveBeenCalledWith('fresh-bot-1')
+    expect(markDone).toHaveBeenCalledWith('fresh-merged-1')
+    expect(db.getNotifications()).toHaveLength(0)
+    expect(db.getDismissedLog()).toHaveLength(2)
   })
 
   it('preserves streamed notifications when actions run during initial sync pagination and enrichment', async () => {
