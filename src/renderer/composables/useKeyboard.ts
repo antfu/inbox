@@ -6,6 +6,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 export interface KeyboardNavigationOptions {
   items: ComputedRef<NotificationItem[]>
   selectedId: ShallowRef<string | null>
+  hasMultiSelection?: Readonly<Ref<boolean>>
   canMarkDoneChord?: Readonly<Ref<boolean>>
   isModalOpen: Readonly<Ref<boolean>>
   isRepoListView: ComputedRef<boolean>
@@ -17,6 +18,8 @@ export interface KeyboardNavigationOptions {
   onFocusRepo: (repoFullName: string) => void
   onOpenRepo: (repoFullName: string) => void
   onBackToRepos: () => void
+  onClearMultiSelect?: () => void
+  onMarkMultiSelectedDone?: () => void
   onMarkDone: (id: string) => void
   onUnsubscribe: (id: string) => void
   onTogglePin: (id: string) => void
@@ -131,9 +134,30 @@ function openSelectedItem(
   options.onOpen(target)
 }
 
+function handleMarkDoneKey(
+  event: KeyboardEventLike,
+  options: KeyboardNavigationOptions,
+  activeId: string | null,
+  hasMulti: boolean,
+): void {
+  if (hasMulti) {
+    event.preventDefault()
+    options.onMarkMultiSelectedDone?.()
+  }
+  else if (activeId) {
+    event.preventDefault()
+    options.onMarkDone(activeId)
+  }
+}
+
 function handleSingleKey(event: KeyboardEventLike, options: KeyboardNavigationOptions): void {
   const activeId = options.selectedId.value
-  if ((event.key === 'Escape' || event.key === 'ArrowLeft') && options.canGoBackToRepos.value) {
+  const hasMulti = options.hasMultiSelection?.value ?? false
+  if (event.key === 'Escape' && hasMulti) {
+    event.preventDefault()
+    options.onClearMultiSelect?.()
+  }
+  else if ((event.key === 'Escape' || event.key === 'ArrowLeft') && options.canGoBackToRepos.value) {
     event.preventDefault()
     options.onBackToRepos()
   }
@@ -148,9 +172,8 @@ function handleSingleKey(event: KeyboardEventLike, options: KeyboardNavigationOp
   else if (event.key === 'Enter' && activeId) {
     openSelectedItem(event, options, activeId)
   }
-  else if ((event.key === 'e' || event.key === 'x') && activeId) {
-    event.preventDefault()
-    options.onMarkDone(activeId)
+  else if (event.key === 'e' || event.key === 'x') {
+    handleMarkDoneKey(event, options, activeId, hasMulti)
   }
   else if (event.key === 'm' && activeId) {
     event.preventDefault()

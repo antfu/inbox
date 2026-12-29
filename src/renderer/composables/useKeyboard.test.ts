@@ -232,4 +232,64 @@ describe('createKeyboardHandler', () => {
     expect(onOpenRepo).toHaveBeenCalledTimes(2)
     expect(onOpenRepo).toHaveBeenLastCalledWith('antfu/inbox')
   })
+
+  it('clears multi-selection on Escape before going back to repos and bulk-marks done on x/e', () => {
+    const first = makeItem('1')
+    const hasMultiSelection = shallowRef(true)
+    const isModalOpen = shallowRef(false)
+    const onClearMultiSelect = vi.fn(() => {
+      hasMultiSelection.value = false
+    })
+    const onMarkMultiSelectedDone = vi.fn()
+    const onMarkDone = vi.fn()
+    const onBackToRepos = vi.fn()
+    const onCloseModal = vi.fn()
+
+    const handleKeyDown = createKeyboardHandler({
+      items: computed(() => [first]),
+      selectedId: shallowRef<string | null>(null),
+      hasMultiSelection,
+      canMarkDoneChord: computed(() => true),
+      isModalOpen,
+      isRepoListView: computed(() => false),
+      canGoBackToRepos: computed(() => true),
+      repoGroups: computed(() => []),
+      highlightedRepo: computed(() => null),
+      onSelect: vi.fn(),
+      onOpen: vi.fn(),
+      onFocusRepo: vi.fn(),
+      onOpenRepo: vi.fn(),
+      onBackToRepos,
+      onClearMultiSelect,
+      onMarkMultiSelectedDone,
+      onMarkDone,
+      onUnsubscribe: vi.fn(),
+      onTogglePin: vi.fn(),
+      onRefresh: vi.fn(),
+      onFocusSearch: vi.fn(),
+      onCloseModal,
+    })
+
+    // x and e trigger bulk mark-done even when selectedId is null
+    handleKeyDown(makeKeyEvent({ key: 'x' }))
+    handleKeyDown(makeKeyEvent({ key: 'e' }))
+    expect(onMarkMultiSelectedDone).toHaveBeenCalledTimes(2)
+    expect(onMarkDone).not.toHaveBeenCalled()
+
+    // Modal Escape still takes precedence over multi-select
+    isModalOpen.value = true
+    handleKeyDown(makeKeyEvent({ key: 'Escape' }))
+    expect(onCloseModal).toHaveBeenCalledTimes(1)
+    expect(onClearMultiSelect).not.toHaveBeenCalled()
+    isModalOpen.value = false
+
+    // First Escape clears multi-selection without closing the opened repo
+    handleKeyDown(makeKeyEvent({ key: 'Escape' }))
+    expect(onClearMultiSelect).toHaveBeenCalledTimes(1)
+    expect(onBackToRepos).not.toHaveBeenCalled()
+
+    // Second Escape (now multi-selection is empty) goes back to repos
+    handleKeyDown(makeKeyEvent({ key: 'Escape' }))
+    expect(onBackToRepos).toHaveBeenCalledTimes(1)
+  })
 })
