@@ -1,5 +1,5 @@
 // @env node
-import type { AuthStatus } from '../shared/types'
+import type { AuthStatus, ResolvedLocale } from '../shared/types'
 import type { AppDatabase } from './database'
 import { Buffer } from 'node:buffer'
 import { execFile } from 'node:child_process'
@@ -8,6 +8,7 @@ import { delimiter } from 'node:path'
 import process from 'node:process'
 import { promisify } from 'node:util'
 import { safeStorage } from 'electron'
+import { createTranslator } from '../shared/i18n'
 
 const execFileAsync = promisify(execFile)
 
@@ -32,9 +33,10 @@ export function maskToken(token: string): string {
   return `${token.slice(0, 4)}••••••••${token.slice(-4)}`
 }
 
-function validateTokenKind(token: string): string | undefined {
+function validateTokenKind(token: string, locale: ResolvedLocale): string | undefined {
   if (token.startsWith('github_pat_')) {
-    return 'Fine-grained PATs (github_pat_) cannot access GitHub Notifications API. Use a classic token (ghp_ / gho_) or sign in via `gh auth login`.'
+    const t = createTranslator(locale)
+    return t('auth.fineGrainedPatError')
   }
   return undefined
 }
@@ -78,7 +80,10 @@ async function readGhCliToken(): Promise<{ token: string | null, available: bool
 }
 
 export class AuthManager {
-  constructor(private readonly db: AppDatabase) {}
+  constructor(
+    private readonly db: AppDatabase,
+    private readonly getLocale: () => ResolvedLocale = () => 'en',
+  ) {}
 
   private readManualToken(): string | null {
     const stored = this.db.getKv(MANUAL_TOKEN_KEY)
@@ -115,6 +120,8 @@ export class AuthManager {
   }
 
   async resolveToken(): Promise<ResolvedToken> {
+    const locale = this.getLocale()
+    const t = createTranslator(locale)
     const manual = this.readManualToken()
     const ghProbe = await readGhCliToken()
 
@@ -123,7 +130,7 @@ export class AuthManager {
         token: manual,
         source: 'manual',
         ghCliAvailable: ghProbe.available,
-        error: validateTokenKind(manual),
+        error: validateTokenKind(manual, locale),
       }
     }
 
@@ -133,7 +140,7 @@ export class AuthManager {
         token: envToken,
         source: 'env',
         ghCliAvailable: ghProbe.available,
-        error: validateTokenKind(envToken),
+        error: validateTokenKind(envToken, locale),
       }
     }
 
@@ -142,7 +149,7 @@ export class AuthManager {
         token: ghProbe.token,
         source: 'gh-cli',
         ghCliAvailable: true,
-        error: validateTokenKind(ghProbe.token),
+        error: validateTokenKind(ghProbe.token, locale),
       }
     }
 
@@ -151,8 +158,8 @@ export class AuthManager {
       source: 'none',
       ghCliAvailable: ghProbe.available,
       error: ghProbe.available
-        ? 'Not signed in to `gh` CLI and no token configured. Run `gh auth login` or add a classic GitHub token in Settings.'
-        : 'No GitHub token found. Install & sign in with `gh` CLI or enter a classic Personal Access Token (ghp_) in Settings.',
+        ? t('auth.notSignedInGhError')
+        : t('auth.noTokenError'),
     }
   }
 }

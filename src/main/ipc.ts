@@ -10,6 +10,7 @@ import type {
   NotificationContextMenuPayload,
   PinMetaPatch,
   RepoContextMenuPayload,
+  ResolvedLocale,
   SidebarContextMenuAction,
   ThreadSummary,
 } from '../shared/types'
@@ -39,6 +40,8 @@ export interface IpcDependencies {
   getWindowManager: () => WindowManager
   refreshAuthAndGateway: () => Promise<AuthStatus>
   getAuthStatus: () => AuthStatus
+  getResolvedLocale: () => ResolvedLocale
+  onLanguageChanged: () => void
 }
 
 export function registerIpcHandlers(deps: IpcDependencies): void {
@@ -67,6 +70,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       layout: db.getWindowLayout(),
       browserState: windowManager.getBrowserState(),
       resolvedTheme: windowManager.getResolvedTheme(),
+      resolvedLocale: deps.getResolvedLocale(),
       hasTrafficLights: windowManager.hasTrafficLights(),
     }
   })
@@ -189,7 +193,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       openExternal: openSafeExternalUrl,
       copyUrl: url => clipboard.writeText(url),
       inspectElement: (x, y) => windowManager.inspectElement(x, y),
-    })
+    }, deps.getResolvedLocale())
     windowManager.showContextMenu(template)
   })
 
@@ -202,7 +206,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
       markAllDone: repoFullName => sendContextMenuAction({ type: 'mark-repo-done', repoFullName }),
       unsubscribeRepo: repoFullName => sendContextMenuAction({ type: 'unsubscribe-repo', repoFullName }),
       inspectElement: (x, y) => windowManager.inspectElement(x, y),
-    })
+    }, deps.getResolvedLocale())
     windowManager.showContextMenu(template)
   })
 
@@ -218,6 +222,8 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
     const windowManager = getWindowManager()
     if (partial.theme !== undefined)
       windowManager.setThemeMode(next.theme)
+    if (partial.language !== undefined)
+      deps.onLanguageChanged()
     if (partial.injectMinimalCss !== undefined)
       windowManager.setInjectMinimalCss(next.injectMinimalCss)
     if (partial.refinedGitHubExtension !== undefined)

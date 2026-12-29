@@ -8,7 +8,7 @@ import type {
   ReactionCounts,
 } from '../../shared/types'
 import { computed, shallowRef, watch } from 'vue'
-import { REACTION_EMOJI, REASON_META } from '../../shared/constants'
+import { getReasonLabel, REACTION_EMOJI, REASON_META } from '../../shared/constants'
 import { formatRelativeTime } from '../../shared/filter'
 import { formatLabelColors } from '../../shared/hover-preview'
 import {
@@ -16,7 +16,9 @@ import {
   getVisibleAuthorRoleLabel,
   getVisibleReviewDecision,
 } from '../../shared/row-display'
+import { formatRuleActionLabel, formatRuleMatchName } from '../../shared/rules'
 import { resolveSubjectNumber } from '../../shared/url'
+import { useI18n } from '../composables/useI18n'
 import RepoAvatar from './RepoAvatar.vue'
 
 interface Props {
@@ -57,6 +59,7 @@ interface CiStatusMeta {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { locale, t } = useI18n()
 
 const MAX_VISIBLE_LABELS = 4
 
@@ -82,31 +85,26 @@ const REVIEW_ICON_CLASSES: Record<'check' | 'file-diff', string> = {
   'file-diff': 'i-octicon-file-diff-16',
 }
 
-const CI_STATUS_META: Record<CiRollupState, CiStatusMeta> = {
+const CI_STATUS_ICONS: Record<CiRollupState, { icon: string, color: string }> = {
   SUCCESS: {
     icon: 'i-octicon-check-16',
     color: 'text-emerald-600 dark:text-emerald-400',
-    title: 'CI checks passed',
   },
   FAILURE: {
     icon: 'i-octicon-x-16',
     color: 'text-red-600 dark:text-red-400',
-    title: 'CI checks failed',
   },
   ERROR: {
     icon: 'i-octicon-x-16',
     color: 'text-red-600 dark:text-red-400',
-    title: 'CI checks errored',
   },
   PENDING: {
     icon: 'i-octicon-dot-fill-16',
     color: 'text-amber-600 dark:text-amber-400',
-    title: 'CI checks pending',
   },
   EXPECTED: {
     icon: 'i-octicon-dot-fill-16',
     color: 'text-amber-600 dark:text-amber-400',
-    title: 'CI checks expected',
   },
 }
 
@@ -158,6 +156,7 @@ const stateIcon = computed(() => {
 
 const rowDisplay = computed(() => props.settings.rowDisplay)
 const reasonMeta = computed(() => REASON_META[props.item.reason] ?? REASON_META.unknown)
+const reasonLabel = computed(() => getReasonLabel(props.item.reason, locale.value))
 const reasonBadgeClass = computed(() => BADGE_TONE_CLASSES[getReasonBadgeTone(props.item.reason)])
 
 const authorInfo = computed(() => {
@@ -170,22 +169,28 @@ const authorInfo = computed(() => {
 const authorRoleLabel = computed<string | null>(() => {
   if (!rowDisplay.value.authorAssociation)
     return null
-  return getVisibleAuthorRoleLabel(props.item.enrichment?.authorAssociation) ?? null
+  return getVisibleAuthorRoleLabel(props.item.enrichment?.authorAssociation, locale.value) ?? null
 })
 
 const ciStatusMeta = computed<CiStatusMeta | null>(() => {
   if (!rowDisplay.value.ciStatus)
     return null
   const status = props.item.enrichment?.ciStatus
-  return status
-    ? (CI_STATUS_META[status] ?? null)
-    : null
+  if (!status)
+    return null
+  const visual = CI_STATUS_ICONS[status]
+  if (!visual)
+    return null
+  return {
+    ...visual,
+    title: t(`ciStatus.${status}`),
+  }
 })
 
 const reviewStatusMeta = computed<BadgeMeta | null>(() => {
   if (!rowDisplay.value.reviewStatus)
     return null
-  const decision = getVisibleReviewDecision(props.item.enrichment?.reviewDecision)
+  const decision = getVisibleReviewDecision(props.item.enrichment?.reviewDecision, locale.value)
   if (!decision)
     return null
   return {
@@ -253,7 +258,17 @@ const notableReactions = computed(() => {
 
 const subjectNumber = computed(() => resolveSubjectNumber(props.item))
 const showInlineSubjectNumber = computed(() => Boolean(subjectNumber.value) && (props.hideRepo || !props.settings.hideIssueNumber))
-const relativeTime = computed(() => formatRelativeTime(props.item.updatedAt))
+const relativeTime = computed(() => formatRelativeTime(props.item.updatedAt, undefined, locale.value))
+
+const dryRunDisplay = computed(() => {
+  const match = props.item.dryRunMatch
+  if (!match)
+    return null
+  return {
+    ruleName: formatRuleMatchName(match.ruleId, match.ruleName, locale.value),
+    action: formatRuleActionLabel(match.action, locale.value),
+  }
+})
 
 const hasLeftMetadata = computed(() => {
   return !props.hideRepo
@@ -289,19 +304,26 @@ const ariaSelected = computed(() => {
     : 'false'
 })
 
-const PIN_PRIORITY_BADGE_META: Record<Exclude<PinPriority, 'none'>, { label: string, className: string }> = {
-  high: { label: 'high', className: BADGE_TONE_CLASSES.rose },
-  medium: { label: 'medium', className: BADGE_TONE_CLASSES.amber },
-  low: { label: 'low', className: BADGE_TONE_CLASSES.sky },
+const PIN_PRIORITY_BADGE_CLASSES: Record<Exclude<PinPriority, 'none'>, string> = {
+  high: BADGE_TONE_CLASSES.rose,
+  medium: BADGE_TONE_CLASSES.amber,
+  low: BADGE_TONE_CLASSES.sky,
 }
 
 const pinBadgeMeta = computed<{ label: string, className: string } | null>(() => {
   if (!props.item.pinned)
     return null
   const priority = props.item.pinPriority
-  if (priority && priority !== 'none')
-    return PIN_PRIORITY_BADGE_META[priority]
-  return { label: 'pinned', className: BADGE_TONE_CLASSES.amber }
+  if (priority && priority !== 'none') {
+    return {
+      label: t(`pin.badge.${priority}`),
+      className: PIN_PRIORITY_BADGE_CLASSES[priority],
+    }
+  }
+  return {
+    label: t('pin.badge.pinned'),
+    className: BADGE_TONE_CLASSES.amber,
+  }
 })
 
 function onMouseEnter(event: MouseEvent): void {
@@ -361,7 +383,7 @@ function onContextMenu(event: MouseEvent): void {
     <button
       v-if="multiSelectActive"
       type="button"
-      :aria-label="multiSelected ? 'Deselect notification' : 'Select notification'"
+      :aria-label="multiSelected ? t('row.deselectNotification') : t('row.selectNotification')"
       :aria-pressed="multiSelected"
       class="mt-0.5 border rounded-[3.5px] flex shrink-0 h-3.5 w-3.5 cursor-pointer transition-colors items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
       :class="multiSelected
@@ -411,8 +433,8 @@ function onContextMenu(event: MouseEvent): void {
             <button
               type="button"
               class="icon-btn p-1!"
-              title="Unsubscribe & mute"
-              aria-label="Unsubscribe and mute"
+              :title="t('row.unsubscribeAndMuteTitle')"
+              :aria-label="t('row.unsubscribeAndMuteAria')"
               @click="emit('unsubscribe', item.id)"
             >
               <span class="i-lucide-bell-off text-xs" aria-hidden="true" />
@@ -421,8 +443,8 @@ function onContextMenu(event: MouseEvent): void {
               type="button"
               class="icon-btn p-1!"
               :class="item.pinned ? 'text-amber-600! dark:text-amber-400!' : ''"
-              :title="item.pinned ? 'Unpin (right-click to edit note)' : 'Pin (bypass auto-dismiss · right-click to add note)'"
-              :aria-label="item.pinned ? 'Unpin notification' : 'Pin notification'"
+              :title="item.pinned ? t('row.unpinWithNoteHint') : t('row.pinWithNoteHint')"
+              :aria-label="item.pinned ? t('row.unpinAria') : t('row.pinAria')"
               :aria-pressed="item.pinned"
               @click="emit('togglePin', item.id)"
               @contextmenu.prevent.stop="emit('hoverCancel'); emit('editPinNote', item)"
@@ -432,8 +454,8 @@ function onContextMenu(event: MouseEvent): void {
             <button
               type="button"
               class="icon-btn p-1! hover:text-emerald-700! dark:hover:text-emerald-400!"
-              title="Mark done (Alt+X)"
-              aria-label="Mark done"
+              :title="t('row.markDoneTitle')"
+              :aria-label="t('row.markDoneAria')"
               @click="emit('markDone', item.id)"
             >
               <span class="i-lucide-check text-xs" aria-hidden="true" />
@@ -465,7 +487,7 @@ function onContextMenu(event: MouseEvent): void {
           <span
             v-if="authorInfo"
             class="inline-flex gap-1.25 min-w-0 items-center"
-            :title="`Author: ${authorInfo.login}`"
+            :title="t('row.authorTitle', { login: authorInfo.login })"
           >
             <img
               v-if="authorInfo.avatarUrl && !authorAvatarFailed"
@@ -483,7 +505,7 @@ function onContextMenu(event: MouseEvent): void {
           <span
             v-if="authorRoleLabel"
             class="text-[10px] text-neutral-600 leading-tight font-medium px-1.25 py-px border border-neutral-300/80 rounded shrink-0 dark:text-neutral-400 dark:border-neutral-700"
-            :title="`Author role: ${authorRoleLabel}`"
+            :title="t('row.authorRoleTitle', { role: authorRoleLabel })"
           >
             {{ authorRoleLabel }}
           </span>
@@ -505,7 +527,7 @@ function onContextMenu(event: MouseEvent): void {
             v-if="reviewStatusMeta"
             class="text-[10.5px] leading-tight font-medium px-1.5 py-px rounded inline-flex shrink-0 gap-1 items-center"
             :class="reviewStatusMeta.className"
-            :title="`Review status: ${reviewStatusMeta.label}`"
+            :title="t('row.reviewStatusTitle', { status: reviewStatusMeta.label })"
           >
             <span
               v-if="reviewStatusMeta.icon"
@@ -519,7 +541,7 @@ function onContextMenu(event: MouseEvent): void {
           <span
             v-if="diffStats"
             class="text-[10.5px] font-medium inline-flex shrink-0 gap-1 items-center tabular-nums"
-            :title="`+${diffStats.additions} additions, -${diffStats.deletions} deletions`"
+            :title="t('row.diffStatsTitle', { additions: diffStats.additions, deletions: diffStats.deletions })"
           >
             <span class="text-emerald-700 dark:text-emerald-400">+{{ diffStats.additions }}</span>
             <span class="text-red-700 dark:text-red-400">-{{ diffStats.deletions }}</span>
@@ -528,7 +550,7 @@ function onContextMenu(event: MouseEvent): void {
           <span
             v-if="commentCount > 0"
             class="text-[10.5px] text-neutral-600 inline-flex shrink-0 gap-0.5 items-center tabular-nums dark:text-neutral-400"
-            :title="`${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`"
+            :title="commentCount === 1 ? t('row.commentOne', { count: commentCount }) : t('row.commentOther', { count: commentCount })"
           >
             <span class="i-octicon-comment-16 text-[11px]" aria-hidden="true" />
             {{ commentCount }}
@@ -561,15 +583,15 @@ function onContextMenu(event: MouseEvent): void {
             class="text-[10.5px] leading-tight font-medium px-1.5 py-px rounded"
             :class="reasonBadgeClass"
           >
-            {{ reasonMeta.label }}
+            {{ reasonLabel }}
           </span>
 
           <span
-            v-if="item.dryRunMatch"
+            v-if="dryRunDisplay"
             class="text-[10.5px] text-orange-700 leading-tight font-medium px-1.5 py-px rounded bg-orange-500/15 dark:text-orange-300"
-            :title="`Dry-run match: ${item.dryRunMatch.ruleName} (${item.dryRunMatch.action})`"
+            :title="t('row.dryRunMatchTitle', { ruleName: dryRunDisplay.ruleName, action: dryRunDisplay.action })"
           >
-            noise: {{ item.dryRunMatch.ruleName }}
+            {{ t('row.noiseBadge', { ruleName: dryRunDisplay.ruleName }) }}
           </span>
         </div>
       </div>

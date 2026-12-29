@@ -1,3 +1,6 @@
+import type { ResolvedLocale } from './types'
+import { createTranslator } from './i18n'
+
 const RATE_LIMIT_TEXT_RE = /rate limit/i
 const STRUCTURED_RESET_RE = /\bt\s*=\s*(\d+(?:\.\d+)?)/i
 const SECOND_MS = 1000
@@ -164,42 +167,54 @@ export function extractRateLimitResetAt(error: unknown, nowMs = Date.now()): num
   return undefined
 }
 
-export function formatResetCountdown(resetAtMs: number, nowMs = Date.now()): string {
+export function formatResetCountdown(resetAtMs: number, nowMs = Date.now(), locale: ResolvedLocale = 'en'): string {
   if (!Number.isFinite(resetAtMs) || !Number.isFinite(nowMs))
     return ''
 
+  const t = createTranslator(locale)
   const diffMs = resetAtMs - nowMs
   if (diffMs <= 0)
-    return 'now'
+    return t('rateLimit.countdownNow')
 
   const totalSeconds = Math.ceil(diffMs / SECOND_MS)
   if (totalSeconds < MINUTE_SECONDS)
-    return `${totalSeconds}s`
+    return t('rateLimit.seconds', { seconds: totalSeconds })
 
   if (totalSeconds < FIVE_MINUTES_SECONDS) {
     const minutes = Math.floor(totalSeconds / MINUTE_SECONDS)
     const seconds = totalSeconds % MINUTE_SECONDS
     return seconds > 0
-      ? `${minutes}m${String(seconds).padStart(2, '0')}s`
-      : `${minutes}m`
+      ? t('rateLimit.minutesSeconds', {
+          minutes,
+          seconds: String(seconds).padStart(2, '0'),
+        })
+      : t('rateLimit.minutes', { minutes })
   }
 
   const totalMinutes = Math.ceil(totalSeconds / MINUTE_SECONDS)
   if (totalMinutes < MINUTE_SECONDS)
-    return `${totalMinutes}m`
+    return t('rateLimit.minutes', { minutes: totalMinutes })
 
   const hours = Math.floor(totalMinutes / MINUTE_SECONDS)
   const minutes = totalMinutes % MINUTE_SECONDS
   return minutes > 0
-    ? `${hours}h${String(minutes).padStart(2, '0')}m`
-    : `${hours}h`
+    ? t('rateLimit.hoursMinutes', {
+        hours,
+        minutes: String(minutes).padStart(2, '0'),
+      })
+    : t('rateLimit.hours', { hours })
 }
 
-export function formatRateLimitResetLabel(resetAtMs: number, nowMs = Date.now()): string {
-  const countdown = formatResetCountdown(resetAtMs, nowMs)
+export function formatRateLimitResetLabel(resetAtMs: number, nowMs = Date.now(), locale: ResolvedLocale = 'en'): string {
+  if (!Number.isFinite(resetAtMs) || !Number.isFinite(nowMs))
+    return ''
+
+  const t = createTranslator(locale)
+  if (resetAtMs - nowMs <= 0)
+    return t('rateLimit.resetsShortly')
+
+  const countdown = formatResetCountdown(resetAtMs, nowMs, locale)
   if (!countdown)
     return ''
-  if (countdown === 'now')
-    return 'Resets shortly'
-  return `Reset in ${countdown}`
+  return t('rateLimit.resetIn', { countdown })
 }

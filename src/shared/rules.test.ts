@@ -6,6 +6,8 @@ import {
   evaluateNotificationRules,
   evaluateOutdatedCiRuns,
   evaluateSupersededReleases,
+  formatRuleActionLabel,
+  formatRuleMatchName,
   getBranchHeadCacheKey,
   isCiRunOutdatedForBranchHead,
   parseCiRunTitle,
@@ -874,5 +876,18 @@ describe('evaluateOutdatedCiRuns', () => {
       dryRun: true,
       presets: { ciActivity: false },
     })).has('old-unpinned')).toBe(true)
+  })
+})
+
+describe('formatRuleMatchName & formatRuleActionLabel', () => {
+  it('localizes preset rule names and actions while preserving custom rule names', () => {
+    expect(formatRuleMatchName('preset:closed-or-merged', 'Closed / merged', 'zh-CN')).toBe('已关闭 / 已合并')
+    expect(formatRuleMatchName('preset:stale-review-or-ci', 'Stale review request (>3d)', 'zh-CN')).toBe('过期审查请求 (>3天)')
+    expect(formatRuleMatchName('preset:outdated-ci', 'Outdated CI run (main)', 'zh-TW')).toBe('過時的 CI 執行 (main)')
+    expect(formatRuleMatchName('preset:older-releases', 'Superseded by v2.0.0', 'zh-CN')).toBe('已被 v2.0.0 替代')
+    expect(formatRuleMatchName('custom:abc', 'My custom rule', 'zh-CN')).toBe('My custom rule')
+
+    expect(formatRuleActionLabel('markDone', 'zh-CN')).toBe('标记完成')
+    expect(formatRuleActionLabel('unsubscribe', 'zh-TW')).toBe('取消訂閱並完成')
   })
 })

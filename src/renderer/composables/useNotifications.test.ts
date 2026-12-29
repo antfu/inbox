@@ -95,6 +95,7 @@ async function mountNotifications(options: {
       layout: { width: 1440, height: 900, sidebarWidth: 360 },
       browserState: makeEmptyBrowserState(options.browserUrl ?? ''),
       resolvedTheme: 'light',
+      resolvedLocale: 'en',
       hasTrafficLights: false,
     }),
     openUrlInPane: vi.fn().mockResolvedValue(undefined),

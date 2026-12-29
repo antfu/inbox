@@ -653,4 +653,18 @@ describe('appDatabase', () => {
     expect(db.getPinMeta('pin-item-1')).toBeNull()
     expect(db.getPinnedIds().has('pin-item-1')).toBe(false)
   })
+
+  it('persists and normalizes the language setting with system default', () => {
+    const db = new AppDatabase(':memory:')
+    expect(db.getSettings().language).toBe('system')
+
+    db.saveSettings({
+      ...db.getSettings(),
+      language: 'zh-CN',
+    })
+    expect(db.getSettings().language).toBe('zh-CN')
+
+    db.setKv('settings', JSON.stringify({ language: 'invalid-locale' }))
+    expect(db.getSettings().language).toBe('system')
+  })
 })

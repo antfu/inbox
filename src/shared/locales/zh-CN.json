@@ -1,0 +1,698 @@
+{
+  "language": {
+    "label": "语言",
+    "description": "Inbox 界面语言（内嵌 GitHub 页面保持独立）",
+    "system": "跟随系统",
+    "en": "English",
+    "zh-CN": "简体中文",
+    "zh-TW": "繁體中文"
+  },
+  "menu": {
+    "about": "关于 {appName}",
+    "checkForUpdates": "检查更新…",
+    "settings": "设置…",
+    "services": "服务",
+    "hide": "隐藏 {appName}",
+    "hideOthers": "隐藏其他",
+    "showAll": "全部显示",
+    "quit": "退出 {appName}",
+    "quitGeneric": "退出",
+    "file": "文件",
+    "closeWindow": "关闭窗口",
+    "edit": "编辑",
+    "undo": "撤销",
+    "redo": "重做",
+    "cut": "剪切",
+    "copy": "拷贝",
+    "paste": "粘贴",
+    "delete": "删除",
+    "selectAll": "全选",
+    "view": "视图",
+    "reload": "重新加载",
+    "forceReload": "强制重新加载",
+    "toggleDevTools": "切换开发者工具",
+    "toggleGitHubDevTools": "切换 GitHub 面板开发者工具",
+    "resetZoom": "实际大小",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "toggleFullScreen": "切换全屏",
+    "window": "窗口",
+    "minimize": "最小化",
+    "zoom": "缩放",
+    "close": "关闭",
+    "help": "帮助",
+    "githubPaneDevToolsTitle": "开发者工具 - GitHub 面板",
+    "refinedGitHubOptionsTitle": "Refined GitHub 选项",
+    "copyLinkAddress": "拷贝链接地址",
+    "openLinkInBrowser": "在浏览器中打开链接",
+    "inspectElement": "检查元素",
+    "markAsDone": "标记为已完成",
+    "pin": "置顶",
+    "unpin": "取消置顶",
+    "setPriority": "设置优先级",
+    "editNote": "编辑备注…",
+    "addNote": "添加备注…",
+    "unsubscribeAndMuteThread": "取消订阅并静音此主题…",
+    "openInDefaultBrowser": "在默认浏览器中打开",
+    "copyUrl": "拷贝链接",
+    "openRepository": "打开仓库",
+    "openOnGitHub": "在 GitHub.com 上打开",
+    "copyRepositoryUrl": "拷贝仓库链接",
+    "markAllAsDone": "全部标记为已完成 ({count})",
+    "unsubscribeFromRepository": "取消订阅此仓库…"
+  },
+  "time": {
+    "now": "刚刚",
+    "minutes": "{count}分钟",
+    "hours": "{count}小时",
+    "days": "{count}天",
+    "months": "{count}个月",
+    "years": "{count}年"
+  },
+  "rateLimit": {
+    "countdownNow": "片刻",
+    "soon": "即将",
+    "seconds": "{seconds}秒",
+    "minutesSeconds": "{minutes}分{seconds}秒",
+    "minutes": "{minutes}分钟",
+    "hoursMinutes": "{hours}小时{minutes}分",
+    "hours": "{hours}小时",
+    "resetsShortly": "即将重置",
+    "resetIn": "{countdown}后重置",
+    "rateLimited": "触发速率限制",
+    "tooltip": "已触发 GitHub 速率限制 · {countdown}（将于 {resetTime} 重置）"
+  },
+  "reason": {
+    "mention": "提及",
+    "team_mention": "团队提及",
+    "author": "作者",
+    "review_requested": "请求审查",
+    "approval_requested": "请求审批",
+    "review_submitted": "已审查",
+    "comment": "评论",
+    "assigned": "已指派",
+    "security_alert": "安全",
+    "ci_activity": "CI 活动",
+    "state_change": "状态变更",
+    "subscribed": "已订阅",
+    "invitation": "邀请",
+    "manual": "手动",
+    "access_requested": "请求权限",
+    "merge_blocked": "合并受阻",
+    "followed": "已关注",
+    "starred": "已标星",
+    "unknown": "动态"
+  },
+  "state": {
+    "open": "开放中",
+    "closed": "已关闭",
+    "merged": "已合并",
+    "draft": "草稿",
+    "release": "发布",
+    "commit": "提交",
+    "workflow": "工作流",
+    "security": "安全",
+    "discussion": "讨论"
+  },
+  "authorRole": {
+    "owner": "所有者",
+    "member": "成员",
+    "collaborator": "协作者",
+    "firstTime": "首次贡献"
+  },
+  "reviewDecision": {
+    "approved": "已批准",
+    "changesRequested": "需要修改"
+  },
+  "ciStatus": {
+    "SUCCESS": "CI 检查已通过",
+    "FAILURE": "CI 检查失败",
+    "ERROR": "CI 检查出错",
+    "PENDING": "CI 检查进行中",
+    "EXPECTED": "等待 CI 检查"
+  },
+  "pin": {
+    "priority": {
+      "high": "高",
+      "medium": "中",
+      "low": "低",
+      "none": "无"
+    },
+    "badge": {
+      "pinned": "已置顶",
+      "high": "高优",
+      "medium": "中优",
+      "low": "低优"
+    },
+    "ariaPriority": "置顶优先级",
+    "ariaPrivateNote": "私密置顶备注",
+    "notePlaceholder": "添加私密备注…",
+    "clearNote": "清空备注"
+  },
+  "category": {
+    "all": {
+      "label": "全部",
+      "title": "全部通知类型"
+    },
+    "prs": {
+      "label": "PR",
+      "title": "Pull Request",
+      "countOne": "{count} 个 PR",
+      "countOther": "{count} 个 PR"
+    },
+    "issues": {
+      "label": "议题",
+      "title": "Issue 议题",
+      "countOne": "{count} 个议题",
+      "countOther": "{count} 个议题"
+    },
+    "security": {
+      "label": "安全",
+      "title": "安全警报与公告",
+      "countOne": "{count} 条安全警报",
+      "countOther": "{count} 条安全警报"
+    },
+    "others": {
+      "label": "其他",
+      "title": "讨论、发布、CI 及其他通知",
+      "countOne": "{count} 条其他",
+      "countOther": "{count} 条其他"
+    },
+    "badge": {
+      "zeroNotifications": "0 条通知",
+      "totalSummary": "{parts}（共 {total} 条）",
+      "listSeparator": "、",
+      "openRepoCategory": "打开 {repo} · {countLabel}",
+      "clearFilter": "{countLabel} · 点击清除筛选",
+      "showOnly": "仅显示 {countLabel}"
+    }
+  },
+  "rowDisplay": {
+    "title": "列表显示项",
+    "reset": "重置",
+    "triggerLabel": "列表显示选项",
+    "triggerLabelCount": "列表显示选项（已启用 {count} 项）",
+    "author": {
+      "label": "作者",
+      "description": "头像与用户名"
+    },
+    "authorAssociation": {
+      "label": "作者角色",
+      "description": "所有者、成员、协作者、首次贡献"
+    },
+    "labels": {
+      "label": "标签",
+      "description": "GitHub Issue 与 PR 标签"
+    },
+    "reactions": {
+      "label": "表情回应",
+      "description": "显著的 Emoji 回应"
+    },
+    "ciStatus": {
+      "label": "CI 状态",
+      "description": "PR 检查状态"
+    },
+    "reviewStatus": {
+      "label": "审查状态",
+      "description": "已批准、需要修改"
+    },
+    "diffStats": {
+      "label": "变更统计",
+      "description": "PR +新增 / -删除行数"
+    },
+    "comments": {
+      "label": "评论数",
+      "description": "评论数量"
+    }
+  },
+  "sidebar": {
+    "dryRunBadge": "演练模式",
+    "dryRunBadgeTooltip": "演练模式预览已开启 · 点击打开自动忽略设置",
+    "restart": "重启",
+    "update": "更新",
+    "autoDismissing": "自动忽略中…",
+    "checkingRules": "正在检测规则…",
+    "syncingCount": "同步中 ({count})…",
+    "syncing": "同步中…",
+    "autoDismissingTooltip": "正在自动忽略匹配的通知…",
+    "checkingRulesTooltip": "正在检测自动忽略规则（演练模式）…",
+    "fetchingInboxTooltip": "正在拉取收件箱 · 第 {pages} 页（{count} 条）…",
+    "syncingTooltip": "正在同步 GitHub 通知…",
+    "syncError": "同步错误",
+    "clickToRetry": "{error} · 点击重试 (r)",
+    "refreshTooltip": "刷新（r · 按住 Shift 点击强制全量同步）",
+    "switchToLight": "切换到浅色模式",
+    "switchToDark": "切换到深色模式",
+    "followsSystem": "{action}（跟随系统）",
+    "updateReadyTooltip": "更新 {version} 已就绪 · 点击重启并安装",
+    "updateAvailableTooltip": "有可用更新 {version} · 打开设置",
+    "newVersion": "新版本",
+    "settingsWithUpdateTooltip": "{tooltip} · 设置",
+    "settingsTooltip": "设置与自动忽略规则",
+    "filterPlaceholder": "按仓库、标题、#编号筛选… (/)",
+    "filterAriaLabel": "筛选通知",
+    "clearSearch": "清除搜索",
+    "clearSearchTooltip": "清除搜索 (Esc)",
+    "filterByMode": "按视图筛选",
+    "filterByCategory": "按通知类别筛选",
+    "resizeAriaLabel": "调整侧边栏宽度",
+    "resizeTitle": "拖动以调整侧边栏宽度",
+    "reposTooltip": "仓库（{repos} · {notifications}）",
+    "repoOne": "{count} 个仓库",
+    "repoOther": "{count} 个仓库",
+    "notificationOne": "{count} 条通知",
+    "notificationOther": "{count} 条通知",
+    "countTitle": "{title} ({count})",
+    "tabs": {
+      "repos": {
+        "label": "仓库",
+        "title": "按仓库分组"
+      },
+      "inbox": {
+        "label": "收件箱",
+        "title": "收件箱"
+      },
+      "unread": {
+        "label": "未读",
+        "title": "未读"
+      },
+      "mentions": {
+        "label": "提及",
+        "title": "提及与审查请求"
+      },
+      "participating": {
+        "label": "参与",
+        "title": "参与及活跃主题"
+      },
+      "pinned": {
+        "label": "置顶",
+        "title": "已置顶"
+      },
+      "dismissed": {
+        "label": "已忽略",
+        "title": "自动忽略日志"
+      }
+    }
+  },
+  "auth": {
+    "bannerTitle": "需要 GitHub 经典令牌",
+    "bannerFallback": "请使用 gh CLI 登录，或粘贴包含 notifications 权限的经典令牌（ghp_）。",
+    "configureToken": "配置令牌",
+    "recheckGhCli": "重新检测 gh CLI",
+    "fineGrainedPatError": "细粒度个人访问令牌（github_pat_）无法访问 GitHub Notifications API。请改用经典令牌（ghp_ / gho_）或通过 `gh auth login` 登录。",
+    "notSignedInGhError": "未登录 `gh` CLI 且未配置令牌。请运行 `gh auth login` 或在设置中添加 GitHub 经典令牌。",
+    "noTokenError": "未找到 GitHub 令牌。请安装并登录 `gh` CLI，或在设置中输入经典个人访问令牌（ghp_）。",
+    "authFailed": "GitHub 身份验证失败：{message}"
+  },
+  "dryRun": {
+    "title": "演练模式预览",
+    "matchedCount": "· 已匹配 {count} 条",
+    "description": "匹配的噪音仅会添加标记，不会修改 GitHub 上的通知。",
+    "enableLive": "启用实时自动忽略",
+    "enableLiveTooltip": "关闭演练模式并在 GitHub 上自动忽略匹配的通知",
+    "reviewRules": "查看规则"
+  },
+  "toast": {
+    "retrying": "正在重试…",
+    "dismissAriaLabel": "关闭提示",
+    "dismissTitle": "关闭",
+    "retry": "重试",
+    "view": "查看",
+    "notificationOne": "1 条通知",
+    "notificationOther": "{count} 条通知",
+    "markedDone": "已将 {notifications} 标记为已完成",
+    "markedDonePartial": "已标记 {confirmed} 条完成，{failed} 条失败",
+    "failedMarkDone": "无法将 {notifications} 标记为已完成",
+    "autoDismissed": "已自动忽略 {notifications}"
+  },
+  "list": {
+    "selectionActions": "批量操作",
+    "selectedCount": "已选 {count} 项",
+    "deselectAll": "取消全选",
+    "selectAll": "全选",
+    "markSelectedDoneTitle": "将已选的 {count} 项标记为已完成 (x)",
+    "markDone": "标记完成",
+    "doneShort": "完成",
+    "clearSelectionTitle": "清除选择 (Esc)",
+    "clearSelectionAria": "清除选择",
+    "backToReposTitle": "返回仓库列表 (Esc)",
+    "repositories": "仓库",
+    "markAllInRepoDone": "将 {repo} 中全部 {count} 条标记为已完成",
+    "openRepoInBrowser": "在浏览器中打开 {repo}",
+    "allClear": "全部清空",
+    "noNotifications": "当前视图没有匹配的通知。",
+    "autoDismissing": "正在自动忽略通知…",
+    "loading": "正在加载通知…"
+  },
+  "row": {
+    "deselectNotification": "取消选择此通知",
+    "selectNotification": "选择此通知",
+    "unsubscribeAndMuteTitle": "取消订阅并静音",
+    "unsubscribeAndMuteAria": "取消订阅并静音",
+    "unpinWithNoteHint": "取消置顶（右键编辑备注）",
+    "pinWithNoteHint": "置顶（跳过自动忽略 · 右键添加备注）",
+    "unpinAria": "取消置顶通知",
+    "pinAria": "置顶通知",
+    "markDoneTitle": "标记已完成 (Alt+X)",
+    "markDoneAria": "标记已完成",
+    "authorTitle": "作者：{login}",
+    "authorRoleTitle": "作者角色：{role}",
+    "reviewStatusTitle": "审查状态：{status}",
+    "diffStatsTitle": "+{additions} 行新增，-{deletions} 行删除",
+    "commentOne": "{count} 条评论",
+    "commentOther": "{count} 条评论",
+    "dryRunMatchTitle": "演练匹配：{ruleName} ({action})",
+    "noiseBadge": "噪音：{ruleName}"
+  },
+  "dismissed": {
+    "count": "已自动忽略 {count} 条",
+    "clearLog": "清空日志",
+    "emptyTitle": "暂无自动忽略记录",
+    "emptyDescription": "由规则自动清理的噪音会显示在此处，方便随时审查或重新打开。"
+  },
+  "toolbar": {
+    "back": "后退",
+    "forward": "前进",
+    "reloadPage": "重新加载页面",
+    "copiedUrl": "已拷贝链接到剪贴板",
+    "clickToCopyUrl": "点击拷贝链接",
+    "copyUrlAria": "拷贝链接：{url}",
+    "noUrlLoaded": "未加载链接",
+    "copied": "已拷贝",
+    "selectNotificationPlaceholder": "选择一条通知以在 GitHub 中打开",
+    "markDoneNextTitle": "标记已完成并打开下一条 (Alt+X)",
+    "done": "完成",
+    "unpin": "取消置顶",
+    "pinShortcutTitle": "置顶通知 (s)",
+    "unpinAria": "取消置顶通知",
+    "pinAria": "置顶通知",
+    "unsubscribeDoneTitle": "取消订阅并标记已完成 (m)",
+    "unsubscribeDoneAria": "取消订阅并标记已完成",
+    "openInDefaultBrowser": "在默认浏览器中打开",
+    "closePage": "关闭页面"
+  },
+  "loadingView": {
+    "errorTitle": "无法加载 GitHub 页面",
+    "retry": "重试",
+    "openInBrowser": "在浏览器中打开",
+    "loadingPage": "正在加载页面…"
+  },
+  "emptyPane": {
+    "systemTitle": "通知将在系统默认浏览器中打开",
+    "builtInTitle": "选择一条通知以并排浏览 GitHub",
+    "systemDescription": "点击通知或按 Enter 在系统默认浏览器中打开。使用 j/k 无需离开 Inbox 即可浏览列表。",
+    "builtInDescription": "GitHub 直接在此内嵌 Chromium 面板中加载，保持登录状态、无 CSP 限制，保留完整 GitHub 界面。",
+    "shortcutNavigate": "上下导航列表",
+    "shortcutOpenBrowser": "在浏览器中打开",
+    "shortcutMarkDone": "标记完成并看下一条",
+    "shortcutUnsubscribe": "取消订阅并完成",
+    "shortcutPin": "置顶 / 跳过规则",
+    "shortcutRefresh": "刷新",
+    "shortcutFilter": "筛选通知"
+  },
+  "preview": {
+    "opened": "创建：{time}",
+    "pinned": "已置顶",
+    "fileOne": "· {count} 个文件",
+    "fileOther": "· {count} 个文件",
+    "latestBy": "最新 · {author}",
+    "latestComment": "最新评论"
+  },
+  "unsubscribe": {
+    "threadTitle": "取消订阅并静音此主题？",
+    "repoTitle": "取消订阅此仓库？",
+    "cancelTooltip": "取消 (Esc)",
+    "cancel": "取消",
+    "repoCountNoticeOne": "当前 {count} 条通知将被标记为已完成。",
+    "repoCountNoticeOther": "当前 {count} 条通知将被标记为已完成。",
+    "threadDescription": "此主题将在 GitHub 上标记为已完成并静音。除非再次提及你，否则不会收到后续通知。",
+    "repoDescription": "这将在 GitHub 上取消关注此仓库（切换为仅接收参与及 @提及通知），并将其当前通知标记为已完成。",
+    "confirm": "取消订阅"
+  },
+  "ruleAction": {
+    "markDone": "标记完成",
+    "markRead": "标记已读",
+    "unsubscribe": "取消订阅并完成"
+  },
+  "presetRule": {
+    "closedOrMerged": "已关闭 / 已合并",
+    "dependencyBots": "Renovate / Dependabot PR",
+    "prCommitPushed": "PR 推送了新提交",
+    "ciActivity": "CI 活动",
+    "staleApproval": "过期审批请求 (>24h)",
+    "resolvedApproval": "已处理的审批请求",
+    "cancelledCi": "已取消的 CI 工作流",
+    "staleReview": "过期审查请求 (>{days}天)",
+    "staleCi": "过期 CI 活动 (>{days}天)",
+    "supersededCi": "已被替代的 CI 运行 ({branch})",
+    "outdatedCi": "过时的 CI 运行 ({branch})",
+    "olderReleases": "已被 {version} 替代"
+  },
+  "settings": {
+    "title": "设置与自动忽略规则",
+    "closeTooltip": "关闭 (Esc)",
+    "closeAria": "关闭设置",
+    "sectionsAria": "设置分类",
+    "tabs": {
+      "general": "常规与认证",
+      "userscript": "扩展与用户脚本",
+      "presets": "默认规则",
+      "custom": "自定义规则 ({count})"
+    },
+    "auth": {
+      "title": "GitHub 身份验证",
+      "connected": "已连接 ({source})",
+      "notConnected": "未连接",
+      "sourceManual": "手动",
+      "sourceEnv": "环境变量",
+      "sourceGhCli": "gh CLI",
+      "sourceNone": "无",
+      "description": "GitHub Notifications API 需要经典令牌（通过 gh auth login 获取的 gho_，或带有 notifications / repo 权限的 ghp_ PAT）。",
+      "removeManualToken": "移除手动令牌",
+      "recheck": "重新检测",
+      "tokenAria": "可选手动经典令牌",
+      "tokenPlaceholder": "可选手动经典令牌 (ghp_…)",
+      "saveToken": "保存令牌"
+    },
+    "updates": {
+      "title": "应用更新",
+      "checking": "检查中…",
+      "versionAvailable": "发现新版本 v{version}",
+      "updateAvailable": "有可用更新",
+      "downloading": "正在下载 {percent}%",
+      "readyToInstall": "已就绪，可安装",
+      "upToDate": "已是最新版本",
+      "checkFailed": "检查失败",
+      "downloadingVersion": "正在下载 v{version}…",
+      "downloadedPrefix": "版本 ",
+      "downloadedSuffix": " 已下载完成，可以立即安装。",
+      "versionAvailablePrefix": "GitHub Releases 上有新版本 ",
+      "versionAvailableSuffix": " 可供更新。",
+      "runningLatest": "当前已运行最新版本。",
+      "checkingReleases": "正在检查 GitHub Releases 更新…",
+      "checkErrorFallback": "无法检查更新。",
+      "autoCheckDesc": "自动检查 GitHub Releases 是否有新版本。",
+      "checkForUpdates": "检查更新",
+      "restartToUpdate": "重启以更新",
+      "downloadAndInstall": "下载并安装",
+      "downloadInstaller": "下载安装包",
+      "viewRelease": "查看发布说明",
+      "unsignedError": "未签名版本无法自动安装更新。请下载安装包手动更新。"
+    },
+    "behavior": {
+      "title": "行为与显示",
+      "autoDismissTitle": "同步时自动忽略匹配的噪音",
+      "autoDismissDesc": "通过 GitHub API 自动执行默认规则与自定义规则",
+      "dryRunTitle": "演练模式 (Dry-Run)",
+      "dryRunDesc": "仅给匹配的噪音项添加标记，不向 GitHub 发送 markDone 请求",
+      "hideIssueNumberTitle": "隐藏 Issue / PR 编号",
+      "hideIssueNumberDesc": "像 Refined GitHub Notifications 一样让标题更简洁",
+      "showReactionsTitle": "显示显著的表情回应 (≥3)",
+      "showReactionsDesc": "展示来自 GraphQL 补充数据的 Emoji 徽章（与侧边栏列表显示菜单同步）",
+      "injectMinimalCssTitle": "向 GitHub 面板注入精简 CSS",
+      "injectMinimalCssDesc": "隐藏 GitHub 多余的通知栏和顶栏未读蓝点",
+      "openInTitle": "打开通知的方式",
+      "openInDesc": "选择通知后在哪里打开页面",
+      "openInBuiltIn": "内置浏览器面板",
+      "openInSystem": "系统默认浏览器",
+      "themeTitle": "外观主题（与 GitHub 面板同步）",
+      "themeAria": "外观主题",
+      "themeSystem": "跟随系统",
+      "themeLight": "浅色",
+      "themeDark": "深色"
+    },
+    "defaultApp": {
+      "title": "作为 GitHub 默认应用",
+      "checking": "检测中…",
+      "registered": "已注册",
+      "packagedOnly": "仅支持打包版本",
+      "notRegistered": "未注册",
+      "description": "将 Inbox 设为系统默认浏览器：GitHub 链接会在 Inbox 中打开，其余所有链接会转发到你的备用浏览器。",
+      "fallbackBrowserTitle": "备用浏览器",
+      "fallbackBrowserDesc": "用于打开非 GitHub 链接和 OAuth 登录流程",
+      "noBrowsersDetected": "未检测到浏览器",
+      "defaultBrowserFallback": "默认浏览器",
+      "registerButton": "注册为 GitHub 默认应用",
+      "restoreButton": "恢复为 {browser}",
+      "recheck": "重新检测",
+      "deepLinkPrefix": "通过 ",
+      "deepLinkSuffix": " 的深层链接也可直接配合 Velja、Finicky、OpenIn 等 URL 路由工具使用。",
+      "msgMacConfirm": "请在 macOS 弹窗中确认将 Inbox 设为默认浏览器以接管 GitHub 链接。",
+      "errMacRequest": "无法向 macOS LaunchServices 请求注册默认浏览器。",
+      "msgWinOpened": "已打开 Windows 默认应用设置。请为 HTTP 和 HTTPS 链接选择 Inbox。",
+      "msgLinuxRegistered": "Inbox 现已注册为处理 GitHub 链接的默认浏览器。",
+      "errLinuxRegister": "无法更新桌面默认浏览器。请在系统默认应用中选择 Inbox。",
+      "errPackagedRequired": "注册为默认应用需要使用打包后的 Inbox 应用（不支持 pnpm dev）。",
+      "errUnsupportedPlatform": "当前平台不支持注册为默认浏览器。",
+      "msgMacRestoreConfirm": "请在 macOS 弹窗中确认将 {browser} 恢复为默认浏览器。",
+      "msgMacSettingsOpened": "已打开 macOS 系统设置。请在“桌面与程序坞”中选择你的默认网页浏览器。",
+      "errLinuxInvalidDesktop": "无效的备用浏览器 .desktop 条目。",
+      "msgLinuxRestored": "已将 {browser} 恢复为默认浏览器。",
+      "errLinuxRestore": "无法通过 xdg-settings 恢复备用浏览器。",
+      "msgWinRestoreOpened": "已打开 Windows 默认应用设置。请为 HTTP 和 HTTPS 链接选择你偏好的浏览器。",
+      "errSelectFallbackFirst": "请先选择一个备用浏览器再执行恢复。",
+      "errRestoreUnsupported": "当前平台不支持恢复默认浏览器。"
+    },
+    "extensions": {
+      "title": "Refined GitHub 扩展",
+      "installedVersion": "已安装 v{version}",
+      "installed": "已安装",
+      "installing": "安装中…",
+      "installFailed": "安装失败",
+      "disabled": "已禁用",
+      "descriptionPrefix": "在内嵌 GitHub 面板中安装官方",
+      "descriptionSuffix": "Chrome 扩展。切换开关后请重新加载面板以应用到当前页面。",
+      "enableAria": "启用 Refined GitHub 扩展",
+      "options": "选项…",
+      "retryInstall": "重试安装",
+      "reinstallOrUpdate": "重新安装 / 更新",
+      "userscriptIntroPrefix": "移植自",
+      "userscriptIntroSuffix": " 的内置页面增强功能。开关会实时生效于 GitHub 面板。",
+      "enableAll": "全部启用",
+      "disableAll": "全部禁用",
+      "features": {
+        "imageLightbox": {
+          "name": "图片灯箱预览",
+          "appliesTo": "PR 与 Issue",
+          "description": "点击 PR 和 Issue 评论中的图片即可在支持键盘操作的全屏灯箱中查看，提供单条评论画廊、缩放与智能标题。"
+        },
+        "lastRead": {
+          "name": "上次已读位置标记",
+          "appliesTo": "Issue、PR 与讨论",
+          "description": "记录每个主题的最新阅读位置，再次访问时插入带有相对时间的“上次读到这里”分隔线。"
+        },
+        "notifications": {
+          "name": "通知页增强",
+          "appliesTo": "/notifications 与顶栏",
+          "description": "优化 GitHub 的 /notifications 页面，提供更简洁的行样式、自动刷新和自动完成规则，并在带通知顶栏的页面添加悬浮快捷完成按钮。"
+        }
+      },
+      "optionsMap": {
+        "lastReadAutoScroll": {
+          "label": "自动滚动到上次已读位置",
+          "description": "重新打开主题时平滑滚动到“上次读到这里”分隔线。"
+        },
+        "notificationsAutoMarkDone": {
+          "label": "在 /notifications 上自动标记完成",
+          "description": "在 GitHub 收件箱视图中自动将已关闭/已合并、Renovate/Dependabot、静默 PR 提交、已取消 CI 和过期通知标记为已完成。"
+        },
+        "notificationsHideCheckbox": {
+          "label": "隐藏行勾选框",
+          "description": "隐藏 GitHub /notifications 列表项前的复选框，界面更简洁。"
+        },
+        "notificationsHideIssueNumber": {
+          "label": "隐藏 Issue / PR 编号",
+          "description": "在 GitHub /notifications 列表行中隐藏 #123 编号。"
+        },
+        "notificationsHideEmptyInboxImage": {
+          "label": "隐藏空收件箱插画",
+          "description": "当 GitHub /notifications 收件箱为空时隐藏占位插画。"
+        },
+        "notificationsEnhanceShelf": {
+          "label": "增强顶部通知栏",
+          "description": "隐藏顶部通知栏，添加悬浮快捷完成按钮及“评论/合并后自动标记完成”复选框。"
+        },
+        "notificationsShowDetails": {
+          "label": "详情悬停预览卡片",
+          "description": "在 /notifications 标题上悬停时显示渲染后的 Markdown 预览（调用 GitHub REST API）。"
+        },
+        "notificationsShowReactions": {
+          "label": "表情回应预览徽章",
+          "description": "在 /notifications 行内展示显著的 Emoji 回应计数（≥3，调用 GitHub REST API）。"
+        }
+      }
+    },
+    "presets": {
+      "pinnedNotice": "已置顶的通知始终跳过所有规则。",
+      "groupIssuesPrs": "Issue 与 Pull Request",
+      "closedOrMergedTitle": "已关闭或已合并",
+      "closedOrMergedDesc": "自动忽略已关闭的 Issue 以及已合并或已关闭的 PR（保留未读的直接 @提及）。",
+      "dependencyBotsTitle": "依赖更新机器人 PR",
+      "dependencyBotsDesc": "自动忽略你未参与过的自动化依赖更新 PR。",
+      "matchedBotLogins": "匹配的机器人账号",
+      "saved": "已保存",
+      "botLoginsPlaceholder": "renovate, dependabot, …",
+      "save": "保存",
+      "silentPrCommitsTitle": "静默 PR 新提交",
+      "silentPrCommitsDesc": "当 PR 仅推送了新提交而没有评论时自动忽略通知。",
+      "groupCi": "CI 与部署",
+      "allCiTitle": "全部 CI 工作流运行",
+      "allCiDesc": "立即自动忽略所有 GitHub Actions 工作流运行通知。",
+      "fineGrainedCi": "细粒度 CI 过滤",
+      "coveredByAllCi": "已被“全部 CI”覆盖",
+      "cancelledRunsTitle": "已取消的运行",
+      "cancelledRunsDesc": "忽略在完成前就被取消的工作流运行。",
+      "outdatedRunsTitle": "过时的运行",
+      "outdatedRunsDesc": "忽略同分支上已被更新运行或新提交替代的旧运行。",
+      "deploymentApprovalsTitle": "部署审批请求",
+      "deploymentApprovalsDesc": "忽略已经批准或超过 24 小时的部署审批请求。",
+      "groupStaleReleases": "过期通知与发布",
+      "staleReviewCiTitle": "过期的审查与 CI 通知",
+      "staleReviewCiDesc": "忽略超过设定天数的审查请求和 CI 提醒。",
+      "staleThresholdAria": "过期天数阈值",
+      "dayOne": "天",
+      "dayOther": "天",
+      "olderReleasesTitle": "旧版本发布标签",
+      "olderReleasesDesc": "每个仓库或包仅保留最新版本的发布标签，自动忽略旧标签。"
+    },
+    "custom": {
+      "title": "添加自定义规则",
+      "nameAria": "规则名称",
+      "namePlaceholder": "规则名称（必填）",
+      "repoAria": "仓库通配符模式",
+      "repoPlaceholder": "仓库模式（例如 antfu/* 或 owner/repo）",
+      "titleRegexAria": "标题正则表达式",
+      "titleRegexPlaceholder": "标题正则（例如 ^chore\\(release\\)）",
+      "reasonAria": "通知原因",
+      "anyReason": "任意原因",
+      "stateAria": "主题状态",
+      "anyState": "任意状态",
+      "authorAria": "作者模式",
+      "authorPlaceholder": "作者模式（例如 *bot*）",
+      "olderThanAria": "早于指定天数",
+      "olderThanPlaceholder": "早于 N 天",
+      "readStateAria": "已读状态",
+      "readStateAny": "已读或未读",
+      "readStateUnread": "仅未读",
+      "readStateRead": "仅已读",
+      "actionAria": "规则动作",
+      "actionMarkDone": "动作：标记完成",
+      "actionMarkRead": "动作：标记已读",
+      "actionUnsubscribe": "动作：取消订阅并完成",
+      "botOnly": "仅限机器人作者",
+      "addRule": "添加规则",
+      "empty": "暂无自定义规则。",
+      "deleteRule": "删除规则",
+      "deleteRuleAria": "删除规则 {name}",
+      "summaryNoConditions": "无条件",
+      "summaryRepo": "仓库:{pattern}",
+      "summaryReason": "原因:{reasons}",
+      "summaryState": "状态:{states}",
+      "summaryBot": "机器人",
+      "summaryAuthor": "作者:{pattern}",
+      "summaryOlderThan": ">{days}天",
+      "summaryUnread": "未读",
+      "summaryRead": "已读"
+    }
+  }
+}

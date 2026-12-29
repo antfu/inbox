@@ -15,6 +15,7 @@ import type {
 } from '../shared/types'
 import { DatabaseSync } from 'node:sqlite'
 import { DEFAULT_SETTINGS } from '../shared/constants'
+import { normalizeAppLanguage } from '../shared/i18n'
 import { applyPinMeta, normalizePinNote, normalizePinPriority } from '../shared/pin'
 import { mergeRefinedGitHubUserscriptSettings } from '../shared/refined-github-userscript'
 import { mergeRowDisplaySettings } from '../shared/row-display'
@@ -65,6 +66,9 @@ export function applySettingsPatch(
   return {
     ...current,
     ...partial,
+    language: partial.language !== undefined
+      ? normalizeAppLanguage(partial.language)
+      : current.language,
     openNotificationsIn: partial.openNotificationsIn !== undefined
       ? normalizeOpenNotificationsIn(partial.openNotificationsIn)
       : current.openNotificationsIn,
@@ -318,6 +322,7 @@ export class AppDatabase {
           dryRun: typeof parsed.dryRun === 'boolean'
             ? parsed.dryRun
             : false,
+          language: normalizeAppLanguage(parsed.language),
           openNotificationsIn: normalizeOpenNotificationsIn(parsed.openNotificationsIn),
           fallbackBrowser: normalizeFallbackBrowser(parsed.fallbackBrowser),
           showReactions: rowDisplay.reactions,

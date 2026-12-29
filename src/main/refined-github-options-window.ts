@@ -1,6 +1,8 @@
 // @env node
+import type { ResolvedLocale } from '../shared/types'
 import type { OptionsWindowLike } from './refined-github-extension'
 import { BrowserWindow, clipboard, Menu, nativeTheme } from 'electron'
+import { createTranslator } from '../shared/i18n'
 import { isHttpUrl } from '../shared/url'
 import { loadAppIcon } from './app-icon'
 import { GITHUB_PARTITION } from './browser-navigation'
@@ -28,6 +30,7 @@ function attachExtensionWindowHandlers(
   win: BrowserWindow,
   extensionId: string,
   openExternal: (url: string) => void,
+  getLocale: () => ResolvedLocale,
 ): void {
   const wc = win.webContents
 
@@ -43,7 +46,7 @@ function attachExtensionWindowHandlers(
         if (!wc.isDestroyed())
           wc.inspectElement(x, y)
       },
-    })
+    }, getLocale())
     Menu.buildFromTemplate(template).popup({ window: win })
   })
 
@@ -72,7 +75,7 @@ function attachExtensionWindowHandlers(
   })
 
   wc.on('did-create-window', (childWindow) => {
-    attachExtensionWindowHandlers(childWindow, extensionId, openExternal)
+    attachExtensionWindowHandlers(childWindow, extensionId, openExternal, getLocale)
   })
 
   wc.on('will-navigate', (details) => {
@@ -96,19 +99,21 @@ function attachExtensionWindowHandlers(
 export function createRefinedGitHubOptionsWindow(
   extensionId: string,
   openExternal: (url: string) => void,
+  getLocale: () => ResolvedLocale = () => 'en',
 ): OptionsWindowLike {
+  const t = createTranslator(getLocale())
   const win = new BrowserWindow({
     width: 720,
     height: 780,
     minWidth: 520,
     minHeight: 500,
-    title: 'Refined GitHub Options',
+    title: t('menu.refinedGitHubOptionsTitle'),
     icon: loadAppIcon(),
     autoHideMenuBar: true,
     backgroundColor: getOptionsBackgroundColor(),
     webPreferences: createOptionsWebPreferences(),
   })
 
-  attachExtensionWindowHandlers(win, extensionId, openExternal)
+  attachExtensionWindowHandlers(win, extensionId, openExternal, getLocale)
   return win
 }

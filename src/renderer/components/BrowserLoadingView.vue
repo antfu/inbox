@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BrowserLoadError, EnrichedState, SubjectKind } from '../../shared/types'
 import { computed } from 'vue'
+import { useI18n } from '../composables/useI18n'
 
 interface BrowserLoadingTarget {
   title: string
@@ -24,6 +25,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 const stateIcon = computed(() => {
   const kind = props.target?.subjectKind
@@ -77,7 +79,7 @@ const displayUrl = computed(() => props.loadError?.url || props.url || props.tar
       </div>
 
       <p class="text-sm text-neutral-800 font-medium m-0 dark:text-neutral-100">
-        Couldn't load GitHub page
+        {{ t('loadingView.errorTitle') }}
       </p>
 
       <p
@@ -100,7 +102,7 @@ const displayUrl = computed(() => props.loadError?.url || props.url || props.tar
           @click="emit('retry')"
         >
           <span class="i-lucide-rotate-cw text-xs" aria-hidden="true" />
-          <span>Retry</span>
+          <span>{{ t('loadingView.retry') }}</span>
         </button>
         <button
           v-if="displayUrl"
@@ -109,7 +111,7 @@ const displayUrl = computed(() => props.loadError?.url || props.url || props.tar
           @click="emit('openExternal', displayUrl)"
         >
           <span class="i-lucide-external-link text-xs" aria-hidden="true" />
-          <span>Open in browser</span>
+          <span>{{ t('loadingView.openInBrowser') }}</span>
         </button>
       </div>
     </div>
@@ -135,7 +137,7 @@ const displayUrl = computed(() => props.loadError?.url || props.url || props.tar
 
         <span class="text-[11px] text-neutral-500 inline-flex shrink-0 gap-1.5 items-center dark:text-neutral-400">
           <span class="i-lucide-loader-circle text-xs text-sky-600 animate-spin dark:text-sky-400" aria-hidden="true" />
-          <span>Loading page…</span>
+          <span>{{ t('loadingView.loadingPage') }}</span>
         </span>
       </div>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {
+  AppLanguage,
   AppSettings,
   AuthStatus,
   CustomRule,
@@ -14,7 +15,8 @@ import type {
   UpdateState,
 } from '../../shared/types'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { REFINED_GITHUB_EXTENSION_REPO_URL } from '../../shared/constants'
+import { getReasonLabel, REFINED_GITHUB_EXTENSION_REPO_URL } from '../../shared/constants'
+import { APP_LANGUAGE_OPTIONS } from '../../shared/i18n'
 import {
   areAllUserscriptFeaturesEnabled,
   isAnyUserscriptFeatureEnabled,
@@ -22,6 +24,8 @@ import {
   REFINED_GITHUB_USERSCRIPT_REPO_URL,
   setAllUserscriptFeatures,
 } from '../../shared/refined-github-userscript'
+import { formatRuleActionLabel } from '../../shared/rules'
+import { useI18n } from '../composables/useI18n'
 import ToggleSwitch from './ToggleSwitch.vue'
 
 export type SettingsSection = 'general' | 'userscript' | 'presets' | 'custom'
@@ -56,6 +60,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { locale, t } = useI18n()
 
 const activeSection = shallowRef<SettingsSection>(props.initialSection ?? 'general')
 const tokenInput = shallowRef('')
@@ -102,23 +107,23 @@ const extensionBadge = computed<{ label: string, className: string }>(() => {
     case 'installed':
       return {
         label: state.version
-          ? `Installed v${state.version}`
-          : 'Installed',
+          ? t('settings.extensions.installedVersion', { version: state.version })
+          : t('settings.extensions.installed'),
         className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
       }
     case 'installing':
       return {
-        label: 'Installing…',
+        label: t('settings.extensions.installing'),
         className: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
       }
     case 'error':
       return {
-        label: 'Install failed',
+        label: t('settings.extensions.installFailed'),
         className: 'bg-red-500/15 text-red-700 dark:text-red-300',
       }
     default:
       return {
-        label: 'Disabled',
+        label: t('settings.extensions.disabled'),
         className: 'bg-neutral-500/12 text-neutral-600 dark:text-neutral-300',
       }
   }
@@ -128,34 +133,34 @@ const updateBadge = computed<{ label: string, className: string } | null>(() => 
   switch (props.updateState.status) {
     case 'checking':
       return {
-        label: 'Checking…',
+        label: t('settings.updates.checking'),
         className: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
       }
     case 'available':
       return {
         label: props.updateState.latestVersion
-          ? `v${props.updateState.latestVersion} available`
-          : 'Update available',
+          ? t('settings.updates.versionAvailable', { version: props.updateState.latestVersion })
+          : t('settings.updates.updateAvailable'),
         className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
       }
     case 'downloading':
       return {
-        label: `Downloading ${props.updateState.progress?.percent ?? 0}%`,
+        label: t('settings.updates.downloading', { percent: props.updateState.progress?.percent ?? 0 }),
         className: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 tabular-nums',
       }
     case 'downloaded':
       return {
-        label: 'Ready to install',
+        label: t('settings.updates.readyToInstall'),
         className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
       }
     case 'up-to-date':
       return {
-        label: 'Up to date',
+        label: t('settings.updates.upToDate'),
         className: 'bg-neutral-500/12 text-neutral-600 dark:text-neutral-300',
       }
     case 'error':
       return {
-        label: 'Check failed',
+        label: t('settings.updates.checkFailed'),
         className: 'bg-red-500/15 text-red-700 dark:text-red-300',
       }
     default:
@@ -175,24 +180,24 @@ const defaultAppBadge = computed<{ label: string, className: string }>(() => {
   const state = props.defaultAppState
   if (!state) {
     return {
-      label: 'Checking…',
+      label: t('settings.defaultApp.checking'),
       className: 'bg-neutral-500/12 text-neutral-600 dark:text-neutral-300',
     }
   }
   if (state.isDefaultForHttp) {
     return {
-      label: 'Registered',
+      label: t('settings.defaultApp.registered'),
       className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
     }
   }
   if (!state.isPackaged && state.platform !== 'win32') {
     return {
-      label: 'Packaged build only',
+      label: t('settings.defaultApp.packagedOnly'),
       className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
     }
   }
   return {
-    label: 'Not registered',
+    label: t('settings.defaultApp.notRegistered'),
     className: 'bg-neutral-500/12 text-neutral-600 dark:text-neutral-300',
   }
 })
@@ -216,10 +221,42 @@ const fallbackBrowserOptions = computed(() => {
 const fallbackBrowserLabel = computed(() => {
   const selected = selectedFallbackBrowser.value
   if (!selected)
-    return 'default browser'
+    return t('settings.defaultApp.defaultBrowserFallback')
   const match = fallbackBrowserOptions.value.find(browser => browser.id === selected)
   return match?.name ?? selected
 })
+
+const authSourceLabel = computed(() => {
+  switch (props.authStatus.source) {
+    case 'manual':
+      return t('settings.auth.sourceManual')
+    case 'env':
+      return t('settings.auth.sourceEnv')
+    case 'gh-cli':
+      return t('settings.auth.sourceGhCli')
+    default:
+      return t('settings.auth.sourceNone')
+  }
+})
+
+const sectionTabs = computed<ReadonlyArray<{ id: SettingsSection, label: string }>>(() => [
+  {
+    id: 'general',
+    label: t('settings.tabs.general'),
+  },
+  {
+    id: 'userscript',
+    label: t('settings.tabs.userscript'),
+  },
+  {
+    id: 'presets',
+    label: t('settings.tabs.presets'),
+  },
+  {
+    id: 'custom',
+    label: t('settings.tabs.custom', { count: props.customRules.length }),
+  },
+])
 
 const canClickRegisterDefaultApp = computed(() => {
   const state = props.defaultAppState
@@ -266,7 +303,7 @@ const reasonOptions: NotificationReason[] = [
   'security_alert',
 ]
 
-const stateOptions: EnrichedState[] = ['open', 'closed', 'merged', 'draft']
+const stateOptions: Array<Exclude<EnrichedState, 'unknown'>> = ['open', 'closed', 'merged', 'draft']
 
 function saveToken(): void {
   const trimmed = tokenInput.value.trim()
@@ -374,25 +411,40 @@ function deleteCustomRule(id: string): void {
   emit('saveCustomRules', props.customRules.filter(r => r.id !== id))
 }
 
+function getStateOptionLabel(state: Exclude<EnrichedState, 'unknown'>): string {
+  return t(`state.${state}`)
+}
+
 function formatRuleSummary(rule: CustomRule): string {
   const parts: string[] = []
   if (rule.repoPattern)
-    parts.push(`repo:${rule.repoPattern}`)
-  if (rule.reasons?.length)
-    parts.push(`reason:${rule.reasons.join('|')}`)
-  if (rule.states?.length)
-    parts.push(`state:${rule.states.join('|')}`)
+    parts.push(t('settings.custom.summaryRepo', { pattern: rule.repoPattern }))
+  if (rule.reasons?.length) {
+    parts.push(t('settings.custom.summaryReason', {
+      reasons: rule.reasons.map(reason => getReasonLabel(reason, locale.value)).join('|'),
+    }))
+  }
+  if (rule.states?.length) {
+    const stateLabels = rule.states.map(state => (state === 'unknown'
+      ? state
+      : getStateOptionLabel(state)))
+    parts.push(t('settings.custom.summaryState', {
+      states: stateLabels.join('|'),
+    }))
+  }
   if (rule.isBotAuthor)
-    parts.push('bot')
+    parts.push(t('settings.custom.summaryBot'))
   if (rule.authorPattern)
-    parts.push(`author:${rule.authorPattern}`)
+    parts.push(t('settings.custom.summaryAuthor', { pattern: rule.authorPattern }))
   if (rule.titleRegex)
     parts.push(`/${rule.titleRegex}/`)
   if (rule.olderThanDays)
-    parts.push(`>${rule.olderThanDays}d`)
-  if (rule.readState && rule.readState !== 'any')
-    parts.push(rule.readState)
-  return parts.join(' · ') || 'no conditions'
+    parts.push(t('settings.custom.summaryOlderThan', { days: rule.olderThanDays }))
+  if (rule.readState === 'unread')
+    parts.push(t('settings.custom.summaryUnread'))
+  else if (rule.readState === 'read')
+    parts.push(t('settings.custom.summaryRead'))
+  return parts.join(' · ') || t('settings.custom.summaryNoConditions')
 }
 </script>
 
@@ -409,14 +461,14 @@ function formatRuleSummary(rule: CustomRule): string {
         <div class="flex gap-2 items-center">
           <span class="i-lucide-sliders-horizontal text-sm text-neutral-600 dark:text-neutral-400" aria-hidden="true" />
           <h2 id="settings-modal-title" class="text-sm font-semibold m-0">
-            Settings & Auto-Dismiss Rules
+            {{ t('settings.title') }}
           </h2>
         </div>
         <button
           type="button"
           class="icon-btn"
-          title="Close (Esc)"
-          aria-label="Close settings"
+          :title="t('settings.closeTooltip')"
+          :aria-label="t('settings.closeAria')"
           @click="emit('close')"
         >
           <span class="i-lucide-x text-sm" aria-hidden="true" />
@@ -425,16 +477,11 @@ function formatRuleSummary(rule: CustomRule): string {
 
       <div
         role="tablist"
-        aria-label="Settings sections"
+        :aria-label="t('settings.sectionsAria')"
         class="px-5 py-2 border-b panel-border bg-neutral-50/70 flex shrink-0 gap-1 dark:bg-neutral-950"
       >
         <button
-          v-for="tab in [
-            { id: 'general', label: 'General & Auth' },
-            { id: 'userscript', label: 'Extensions & Userscript' },
-            { id: 'presets', label: 'Default Rules' },
-            { id: 'custom', label: `Custom Rules (${customRules.length})` },
-          ] as const"
+          v-for="tab in sectionTabs"
           :key="tab.id"
           type="button"
           role="tab"
@@ -454,7 +501,7 @@ function formatRuleSummary(rule: CustomRule): string {
           <section class="p-4 border panel-border rounded-lg">
             <div class="flex items-center justify-between">
               <h3 class="text-xs text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
-                GitHub Authentication
+                {{ t('settings.auth.title') }}
               </h3>
               <span
                 class="text-[11px] font-medium px-2 py-0.5 rounded-full"
@@ -462,12 +509,12 @@ function formatRuleSummary(rule: CustomRule): string {
                   ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                   : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'"
               >
-                {{ authStatus.configured ? `Connected (${authStatus.source})` : 'Not connected' }}
+                {{ authStatus.configured ? t('settings.auth.connected', { source: authSourceLabel }) : t('settings.auth.notConnected') }}
               </span>
             </div>
 
             <p class="text-xs text-neutral-600 mt-2 dark:text-neutral-400">
-              GitHub's Notifications API requires a <strong>classic token</strong> (<code>gho_</code> from <code>gh auth login</code> or <code>ghp_</code> PAT with <code>notifications</code> / <code>repo</code> scope).
+              {{ t('settings.auth.description') }}
             </p>
 
             <div
@@ -492,14 +539,14 @@ function formatRuleSummary(rule: CustomRule): string {
                   class="text-xs text-red-600 border-0 rounded bg-transparent cursor-pointer dark:text-red-400 focus-visible:outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500/70"
                   @click="clearManualToken"
                 >
-                  Remove manual token
+                  {{ t('settings.auth.removeManualToken') }}
                 </button>
                 <button
                   type="button"
                   class="text-[11px] text-neutral-700 px-2 py-0.75 border panel-border rounded bg-white cursor-pointer dark:text-neutral-200 focus-visible:outline-none dark:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-sky-500/70"
                   @click="emit('refreshAuth')"
                 >
-                  Re-check
+                  {{ t('settings.auth.recheck') }}
                 </button>
               </div>
             </div>
@@ -508,8 +555,8 @@ function formatRuleSummary(rule: CustomRule): string {
               <input
                 v-model="tokenInput"
                 type="password"
-                aria-label="Optional manual classic token"
-                placeholder="Optional manual classic token (ghp_…)"
+                :aria-label="t('settings.auth.tokenAria')"
+                :placeholder="t('settings.auth.tokenPlaceholder')"
                 class="text-xs text-neutral-800 px-2.5 py-1.5 outline-none border panel-border rounded-md bg-white flex-1 dark:text-neutral-100 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
                 @keydown.enter="saveToken"
               >
@@ -519,7 +566,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 :disabled="!tokenInput.trim()"
                 @click="saveToken"
               >
-                Save Token
+                {{ t('settings.auth.saveToken') }}
               </button>
             </div>
           </section>
@@ -528,7 +575,7 @@ function formatRuleSummary(rule: CustomRule): string {
             <div class="flex gap-2 items-center justify-between">
               <div class="flex gap-2 items-center">
                 <h3 class="text-xs text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
-                  Updates
+                  {{ t('settings.updates.title') }}
                 </h3>
                 <span
                   v-if="updateState.currentVersion"
@@ -556,18 +603,18 @@ function formatRuleSummary(rule: CustomRule): string {
                 />
               </div>
               <div class="text-[11px] text-neutral-600 flex items-center justify-between tabular-nums dark:text-neutral-400">
-                <span>Downloading v{{ updateState.latestVersion }}…</span>
+                <span>{{ t('settings.updates.downloadingVersion', { version: updateState.latestVersion ?? '' }) }}</span>
                 <span>{{ downloadProgressLabel || `${updateState.progress?.percent ?? 0}%` }}</span>
               </div>
             </div>
 
             <p v-else-if="updateState.status === 'downloaded'" class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
-              Version <strong class="font-mono">v{{ updateState.latestVersion }}</strong> has been downloaded and is ready to install.
+              {{ t('settings.updates.downloadedPrefix') }}<strong class="font-mono">v{{ updateState.latestVersion }}</strong>{{ t('settings.updates.downloadedSuffix') }}
             </p>
 
             <div v-else-if="updateState.status === 'available'" class="space-y-1">
               <p class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
-                Version <strong class="font-mono">v{{ updateState.latestVersion }}</strong> is available on GitHub Releases.
+                {{ t('settings.updates.versionAvailablePrefix') }}<strong class="font-mono">v{{ updateState.latestVersion }}</strong>{{ t('settings.updates.versionAvailableSuffix') }}
               </p>
               <p v-if="updateState.error" class="text-[11px] text-amber-700 m-0 dark:text-amber-300">
                 {{ updateState.error }}
@@ -575,19 +622,19 @@ function formatRuleSummary(rule: CustomRule): string {
             </div>
 
             <p v-else-if="updateState.status === 'up-to-date'" class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
-              You are running the latest version.
+              {{ t('settings.updates.runningLatest') }}
             </p>
 
             <p v-else-if="updateState.status === 'checking'" class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
-              Checking GitHub Releases for updates…
+              {{ t('settings.updates.checkingReleases') }}
             </p>
 
             <p v-else-if="updateState.status === 'error'" role="alert" class="text-xs text-red-600 m-0 dark:text-red-400">
-              {{ updateState.error || 'Could not check for updates.' }}
+              {{ updateState.error || t('settings.updates.checkErrorFallback') }}
             </p>
 
             <p v-else class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
-              Automatically checks GitHub Releases for new versions.
+              {{ t('settings.updates.autoCheckDesc') }}
             </p>
 
             <div class="flex flex-wrap gap-2 items-center">
@@ -602,7 +649,7 @@ function formatRuleSummary(rule: CustomRule): string {
                   :class="updateState.status === 'checking' ? 'animate-spin' : ''"
                   aria-hidden="true"
                 />
-                <span>Check for updates</span>
+                <span>{{ t('settings.updates.checkForUpdates') }}</span>
               </button>
 
               <button
@@ -612,7 +659,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 @click="emit('installUpdate')"
               >
                 <span class="i-lucide-rotate-ccw text-xs" aria-hidden="true" />
-                <span>Restart to update</span>
+                <span>{{ t('settings.updates.restartToUpdate') }}</span>
               </button>
 
               <template v-else-if="updateState.status === 'available'">
@@ -623,7 +670,7 @@ function formatRuleSummary(rule: CustomRule): string {
                   @click="emit('downloadUpdate')"
                 >
                   <span class="i-lucide-download text-xs" aria-hidden="true" />
-                  <span>Download &amp; Install</span>
+                  <span>{{ t('settings.updates.downloadAndInstall') }}</span>
                 </button>
 
                 <button
@@ -633,7 +680,7 @@ function formatRuleSummary(rule: CustomRule): string {
                   @click="emit('openExternal', updateState.downloadUrl)"
                 >
                   <span class="i-lucide-download text-xs" aria-hidden="true" />
-                  <span>Download installer</span>
+                  <span>{{ t('settings.updates.downloadInstaller') }}</span>
                 </button>
 
                 <button
@@ -642,7 +689,7 @@ function formatRuleSummary(rule: CustomRule): string {
                   class="text-xs text-sky-700 font-medium px-2 py-1.25 border-0 rounded bg-transparent inline-flex gap-1 cursor-pointer items-center dark:text-sky-400 focus-visible:outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500/70"
                   @click="emit('openExternal', updateState.releaseUrl)"
                 >
-                  <span>View release</span>
+                  <span>{{ t('settings.updates.viewRelease') }}</span>
                   <span class="i-lucide-external-link text-[11px]" aria-hidden="true" />
                 </button>
               </template>
@@ -651,13 +698,13 @@ function formatRuleSummary(rule: CustomRule): string {
 
           <section class="p-4 border panel-border rounded-lg space-y-3">
             <h3 class="text-xs text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
-              Behavior & Display
+              {{ t('settings.behavior.title') }}
             </h3>
 
             <label class="flex gap-4 cursor-pointer items-center justify-between">
               <div>
-                <div class="text-xs font-medium">Auto-dismiss matching noise on sync</div>
-                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">Automatically run default & custom rules via GitHub API</div>
+                <div class="text-xs font-medium">{{ t('settings.behavior.autoDismissTitle') }}</div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">{{ t('settings.behavior.autoDismissDesc') }}</div>
               </div>
               <input
                 type="checkbox"
@@ -668,8 +715,8 @@ function formatRuleSummary(rule: CustomRule): string {
 
             <label class="flex gap-4 cursor-pointer items-center justify-between">
               <div>
-                <div class="text-xs font-medium">Dry-Run mode</div>
-                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">Tag matching noise items with a badge instead of calling markDone on GitHub</div>
+                <div class="text-xs font-medium">{{ t('settings.behavior.dryRunTitle') }}</div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">{{ t('settings.behavior.dryRunDesc') }}</div>
               </div>
               <input
                 type="checkbox"
@@ -680,8 +727,8 @@ function formatRuleSummary(rule: CustomRule): string {
 
             <label class="flex gap-4 cursor-pointer items-center justify-between">
               <div>
-                <div class="text-xs font-medium">Hide issue / PR numbers</div>
-                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">Cleaner titles like Refined GitHub Notifications</div>
+                <div class="text-xs font-medium">{{ t('settings.behavior.hideIssueNumberTitle') }}</div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">{{ t('settings.behavior.hideIssueNumberDesc') }}</div>
               </div>
               <input
                 type="checkbox"
@@ -692,8 +739,8 @@ function formatRuleSummary(rule: CustomRule): string {
 
             <label class="flex gap-4 cursor-pointer items-center justify-between">
               <div>
-                <div class="text-xs font-medium">Show notable reactions (≥3)</div>
-                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">Display emoji reaction badges from GraphQL enrichment (synced with the sidebar Row Display menu)</div>
+                <div class="text-xs font-medium">{{ t('settings.behavior.showReactionsTitle') }}</div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">{{ t('settings.behavior.showReactionsDesc') }}</div>
               </div>
               <input
                 type="checkbox"
@@ -704,8 +751,8 @@ function formatRuleSummary(rule: CustomRule): string {
 
             <label class="flex gap-4 cursor-pointer items-center justify-between">
               <div>
-                <div class="text-xs font-medium">Inject minimal CSS into GitHub pane</div>
-                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">Hide GitHub's redundant notification shelf and header unread blue dot</div>
+                <div class="text-xs font-medium">{{ t('settings.behavior.injectMinimalCssTitle') }}</div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">{{ t('settings.behavior.injectMinimalCssDesc') }}</div>
               </div>
               <input
                 type="checkbox"
@@ -717,45 +764,70 @@ function formatRuleSummary(rule: CustomRule): string {
             <div class="pt-1 flex gap-4 items-center justify-between">
               <div>
                 <div class="text-xs font-medium">
-                  Open notifications in
+                  {{ t('settings.behavior.openInTitle') }}
                 </div>
                 <div class="text-[11px] text-neutral-600 dark:text-neutral-400">
-                  Where a notification opens when selected
+                  {{ t('settings.behavior.openInDesc') }}
                 </div>
               </div>
               <select
-                aria-label="Open notifications in"
+                :aria-label="t('settings.behavior.openInTitle')"
                 :value="settings.openNotificationsIn"
                 class="text-xs text-neutral-800 px-2.5 py-1 outline-none border panel-border rounded-md bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
                 @change="emit('updateSettings', { openNotificationsIn: ($event.target as HTMLSelectElement).value as OpenNotificationsIn })"
               >
                 <option value="built-in">
-                  Built-in browser
+                  {{ t('settings.behavior.openInBuiltIn') }}
                 </option>
                 <option value="system">
-                  System default browser
+                  {{ t('settings.behavior.openInSystem') }}
+                </option>
+              </select>
+            </div>
+
+            <div class="pt-1 flex gap-4 items-center justify-between">
+              <div>
+                <div class="text-xs font-medium">
+                  {{ t('language.label') }}
+                </div>
+                <div class="text-[11px] text-neutral-600 dark:text-neutral-400">
+                  {{ t('language.description') }}
+                </div>
+              </div>
+              <select
+                :aria-label="t('language.label')"
+                :value="settings.language"
+                class="text-xs text-neutral-800 px-2.5 py-1 outline-none border panel-border rounded-md bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
+                @change="emit('updateSettings', { language: ($event.target as HTMLSelectElement).value as AppLanguage })"
+              >
+                <option
+                  v-for="lang in APP_LANGUAGE_OPTIONS"
+                  :key="lang"
+                  :value="lang"
+                >
+                  {{ t(`language.${lang}`) }}
                 </option>
               </select>
             </div>
 
             <div class="pt-1 flex gap-4 items-center justify-between">
               <div class="text-xs font-medium">
-                Theme (synced with GitHub pane)
+                {{ t('settings.behavior.themeTitle') }}
               </div>
               <select
-                aria-label="Theme"
+                :aria-label="t('settings.behavior.themeAria')"
                 :value="settings.theme"
                 class="text-xs text-neutral-800 px-2.5 py-1 outline-none border panel-border rounded-md bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
                 @change="emit('updateSettings', { theme: ($event.target as HTMLSelectElement).value as ThemeMode })"
               >
                 <option value="system">
-                  System
+                  {{ t('settings.behavior.themeSystem') }}
                 </option>
                 <option value="light">
-                  Light
+                  {{ t('settings.behavior.themeLight') }}
                 </option>
                 <option value="dark">
-                  Dark
+                  {{ t('settings.behavior.themeDark') }}
                 </option>
               </select>
             </div>
@@ -764,7 +836,7 @@ function formatRuleSummary(rule: CustomRule): string {
           <section class="p-4 border panel-border rounded-lg space-y-3">
             <div class="flex gap-2 items-center justify-between">
               <h3 class="text-xs text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
-                Default App for GitHub
+                {{ t('settings.defaultApp.title') }}
               </h3>
               <span
                 role="status"
@@ -777,27 +849,27 @@ function formatRuleSummary(rule: CustomRule): string {
             </div>
 
             <p class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
-              Sets Inbox as your system default browser; GitHub links open in Inbox and all other links forward to your fallback browser.
+              {{ t('settings.defaultApp.description') }}
             </p>
 
             <div class="pt-1 flex gap-4 items-center justify-between">
               <div>
                 <div class="text-xs font-medium">
-                  Fallback browser
+                  {{ t('settings.defaultApp.fallbackBrowserTitle') }}
                 </div>
                 <div class="text-[11px] text-neutral-600 dark:text-neutral-400">
-                  Opens non-GitHub links and OAuth sign-in flows
+                  {{ t('settings.defaultApp.fallbackBrowserDesc') }}
                 </div>
               </div>
               <select
-                aria-label="Fallback browser"
+                :aria-label="t('settings.defaultApp.fallbackBrowserTitle')"
                 :value="selectedFallbackBrowser"
                 :disabled="fallbackBrowserOptions.length === 0"
                 class="text-xs text-neutral-800 px-2.5 py-1 outline-none border panel-border rounded-md bg-white max-w-52 dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-sky-500/70"
                 @change="emit('updateSettings', { fallbackBrowser: ($event.target as HTMLSelectElement).value || null })"
               >
                 <option v-if="fallbackBrowserOptions.length === 0" value="">
-                  No browsers detected
+                  {{ t('settings.defaultApp.noBrowsersDetected') }}
                 </option>
                 <option
                   v-for="browser in fallbackBrowserOptions"
@@ -833,7 +905,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 @click="emit('registerDefaultGithubApp')"
               >
                 <span class="i-lucide-globe text-xs" aria-hidden="true" />
-                <span>Register as default app for GitHub</span>
+                <span>{{ t('settings.defaultApp.registerButton') }}</span>
               </button>
 
               <button
@@ -844,7 +916,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 @click="emit('restoreFallbackBrowser')"
               >
                 <span class="i-lucide-rotate-ccw text-xs" aria-hidden="true" />
-                <span>Restore {{ fallbackBrowserLabel }}</span>
+                <span>{{ t('settings.defaultApp.restoreButton', { browser: fallbackBrowserLabel }) }}</span>
               </button>
 
               <button
@@ -854,12 +926,12 @@ function formatRuleSummary(rule: CustomRule): string {
                 @click="emit('refreshDefaultApp')"
               >
                 <span class="i-lucide-refresh-cw text-xs" aria-hidden="true" />
-                <span>Re-check</span>
+                <span>{{ t('settings.defaultApp.recheck') }}</span>
               </button>
             </div>
 
             <p class="text-[11px] text-neutral-600 m-0 dark:text-neutral-400">
-              Deep links via <code>antfu-inbox://open?url=…</code> also work directly with URL routers like Velja, Finicky, and OpenIn.
+              {{ t('settings.defaultApp.deepLinkPrefix') }}<code>antfu-inbox://open?url=…</code>{{ t('settings.defaultApp.deepLinkSuffix') }}
             </p>
           </section>
         </div>
@@ -870,7 +942,7 @@ function formatRuleSummary(rule: CustomRule): string {
               <div class="min-w-0">
                 <div class="flex flex-wrap gap-2 items-center">
                   <h3 class="text-xs font-semibold m-0">
-                    Refined GitHub Extension
+                    {{ t('settings.extensions.title') }}
                   </h3>
                   <span
                     class="text-[11px] font-medium px-2 py-0.5 rounded-full"
@@ -880,7 +952,7 @@ function formatRuleSummary(rule: CustomRule): string {
                   </span>
                 </div>
                 <p class="text-[11px] text-neutral-600 mb-0 mt-1 dark:text-neutral-400">
-                  Installs the official
+                  {{ t('settings.extensions.descriptionPrefix') }}
                   <button
                     type="button"
                     class="text-[11px] text-sky-700 font-medium p-0 border-0 rounded bg-transparent inline-flex gap-0.5 cursor-pointer items-center dark:text-sky-400 focus-visible:outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500/70"
@@ -889,12 +961,12 @@ function formatRuleSummary(rule: CustomRule): string {
                     <span>refined-github/refined-github</span>
                     <span class="i-lucide-external-link text-[10px]" aria-hidden="true" />
                   </button>
-                  Chrome extension into the embedded GitHub pane. Reload the pane after toggling to apply changes to the current page.
+                  {{ t('settings.extensions.descriptionSuffix') }}
                 </p>
               </div>
               <input
                 type="checkbox"
-                aria-label="Enable Refined GitHub extension"
+                :aria-label="t('settings.extensions.enableAria')"
                 class="mt-0.5 shrink-0"
                 :checked="settings.refinedGitHubExtension"
                 @change="emit('updateSettings', { refinedGitHubExtension: ($event.target as HTMLInputElement).checked })"
@@ -917,7 +989,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 @click="emit('openRefinedGithubOptions')"
               >
                 <span class="i-lucide-sliders-horizontal text-xs" aria-hidden="true" />
-                <span>Options…</span>
+                <span>{{ t('settings.extensions.options') }}</span>
               </button>
               <button
                 type="button"
@@ -930,14 +1002,14 @@ function formatRuleSummary(rule: CustomRule): string {
                   :class="refinedGithubExtensionState.status === 'installing' ? 'animate-spin' : ''"
                   aria-hidden="true"
                 />
-                <span>{{ refinedGithubExtensionState.status === 'error' ? 'Retry install' : 'Reinstall / Update' }}</span>
+                <span>{{ refinedGithubExtensionState.status === 'error' ? t('settings.extensions.retryInstall') : t('settings.extensions.reinstallOrUpdate') }}</span>
               </button>
             </div>
           </section>
 
           <div class="pt-1 flex gap-3 items-start justify-between">
             <p class="text-xs text-neutral-600 m-0 dark:text-neutral-400">
-              Built-in webview enhancements ported from
+              {{ t('settings.extensions.userscriptIntroPrefix') }}
               <button
                 type="button"
                 class="text-xs text-sky-700 font-medium p-0 border-0 rounded bg-transparent inline-flex gap-0.5 cursor-pointer items-center dark:text-sky-400 focus-visible:outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500/70"
@@ -945,8 +1017,7 @@ function formatRuleSummary(rule: CustomRule): string {
               >
                 <span>antfu/refined-github-userscript</span>
                 <span class="i-lucide-external-link text-[11px]" aria-hidden="true" />
-              </button>.
-              Toggles apply live to the GitHub pane.
+              </button>{{ t('settings.extensions.userscriptIntroSuffix') }}
             </p>
             <div class="flex shrink-0 gap-1.5 items-center">
               <button
@@ -955,7 +1026,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 :disabled="allUserscriptFeaturesEnabled"
                 @click="toggleAllUserscriptFeatures(true)"
               >
-                Enable all
+                {{ t('settings.extensions.enableAll') }}
               </button>
               <button
                 type="button"
@@ -963,7 +1034,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 :disabled="!anyUserscriptFeatureEnabled"
                 @click="toggleAllUserscriptFeatures(false)"
               >
-                Disable all
+                {{ t('settings.extensions.disableAll') }}
               </button>
             </div>
           </div>
@@ -976,13 +1047,13 @@ function formatRuleSummary(rule: CustomRule): string {
             <label class="flex gap-4 cursor-pointer items-start justify-between">
               <div class="min-w-0">
                 <div class="flex flex-wrap gap-2 items-center">
-                  <span class="text-xs font-medium">{{ feature.name }}</span>
+                  <span class="text-xs font-medium">{{ t(`settings.extensions.features.${feature.key}.name`) }}</span>
                   <span class="text-[10.5px] text-neutral-600 px-1.5 py-0.25 rounded bg-neutral-100 dark:text-neutral-300 dark:bg-neutral-800">
-                    {{ feature.appliesTo }}
+                    {{ t(`settings.extensions.features.${feature.key}.appliesTo`) }}
                   </span>
                 </div>
                 <div class="text-[11px] text-neutral-600 mt-0.5 dark:text-neutral-400">
-                  {{ feature.description }}
+                  {{ t(`settings.extensions.features.${feature.key}.description`) }}
                 </div>
               </div>
               <input
@@ -1006,10 +1077,10 @@ function formatRuleSummary(rule: CustomRule): string {
               >
                 <div class="min-w-0">
                   <div class="text-[11.5px] font-medium">
-                    {{ option.label }}
+                    {{ t(`settings.extensions.optionsMap.${option.key}.label`) }}
                   </div>
                   <div class="text-[11px] text-neutral-600 dark:text-neutral-400">
-                    {{ option.description }}
+                    {{ t(`settings.extensions.optionsMap.${option.key}.description`) }}
                   </div>
                 </div>
                 <input
@@ -1028,7 +1099,7 @@ function formatRuleSummary(rule: CustomRule): string {
           <div class="px-3 py-2 border panel-border rounded-lg bg-neutral-50/80 flex gap-2 items-center dark:bg-neutral-950">
             <span class="i-lucide-pin text-xs text-amber-600 shrink-0 dark:text-amber-400" aria-hidden="true" />
             <span class="text-xs text-neutral-600 dark:text-neutral-400">
-              Pinned notifications always bypass all rules.
+              {{ t('settings.presets.pinnedNotice') }}
             </span>
           </div>
 
@@ -1036,7 +1107,7 @@ function formatRuleSummary(rule: CustomRule): string {
             <div class="px-1 flex gap-1.5 items-center">
               <span class="i-lucide-git-pull-request text-xs text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
               <h3 class="text-[11px] text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
-                Issues & Pull Requests
+                {{ t('settings.presets.groupIssuesPrs') }}
               </h3>
             </div>
 
@@ -1044,16 +1115,16 @@ function formatRuleSummary(rule: CustomRule): string {
               <div class="px-4 py-3 flex gap-4 items-center justify-between">
                 <label for="preset-closed-or-merged" class="flex-1 min-w-0 cursor-pointer">
                   <div class="text-xs text-neutral-900 font-medium dark:text-neutral-100">
-                    Closed or merged
+                    {{ t('settings.presets.closedOrMergedTitle') }}
                   </div>
                   <div class="text-[11.5px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                    Dismiss closed issues and merged or closed PRs (keeps unread direct @mentions).
+                    {{ t('settings.presets.closedOrMergedDesc') }}
                   </div>
                 </label>
                 <ToggleSwitch
                   id="preset-closed-or-merged"
                   :model-value="settings.presets.closedOrMerged"
-                  aria-label="Closed or merged"
+                  :aria-label="t('settings.presets.closedOrMergedTitle')"
                   @update:model-value="updatePreset('closedOrMerged', $event)"
                 />
               </div>
@@ -1062,16 +1133,16 @@ function formatRuleSummary(rule: CustomRule): string {
                 <div class="flex gap-4 items-center justify-between">
                   <label for="preset-dependency-bots" class="flex-1 min-w-0 cursor-pointer">
                     <div class="text-xs text-neutral-900 font-medium dark:text-neutral-100">
-                      Dependency bot PRs
+                      {{ t('settings.presets.dependencyBotsTitle') }}
                     </div>
                     <div class="text-[11.5px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                      Dismiss automated dependency PRs you haven't participated in.
+                      {{ t('settings.presets.dependencyBotsDesc') }}
                     </div>
                   </label>
                   <ToggleSwitch
                     id="preset-dependency-bots"
                     :model-value="settings.presets.dependencyBots"
-                    aria-label="Dependency bot PRs"
+                    :aria-label="t('settings.presets.dependencyBotsTitle')"
                     @update:model-value="updatePreset('dependencyBots', $event)"
                   />
                 </div>
@@ -1085,7 +1156,7 @@ function formatRuleSummary(rule: CustomRule): string {
                       for="preset-bot-logins"
                       class="text-[11px] text-neutral-500 font-medium dark:text-neutral-400"
                     >
-                      Matched bot logins
+                      {{ t('settings.presets.matchedBotLogins') }}
                     </label>
                     <span
                       v-if="botLoginsSaved && !botLoginsDirty"
@@ -1094,7 +1165,7 @@ function formatRuleSummary(rule: CustomRule): string {
                       class="text-[11px] text-emerald-700 font-medium inline-flex gap-1 items-center dark:text-emerald-400"
                     >
                       <span class="i-lucide-check text-xs" aria-hidden="true" />
-                      <span>Saved</span>
+                      <span>{{ t('settings.presets.saved') }}</span>
                     </span>
                   </div>
                   <div class="flex gap-2 items-center">
@@ -1102,7 +1173,7 @@ function formatRuleSummary(rule: CustomRule): string {
                       id="preset-bot-logins"
                       v-model="botLoginsDraft"
                       type="text"
-                      placeholder="renovate, dependabot, …"
+                      :placeholder="t('settings.presets.botLoginsPlaceholder')"
                       class="text-[11.5px] text-neutral-800 px-2.5 py-1.25 outline-none border panel-border rounded-md bg-white flex-1 min-w-0 transition-colors dark:text-neutral-200 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-900 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
                       @blur="saveBotLogins"
                       @keydown.enter="saveBotLogins"
@@ -1116,7 +1187,7 @@ function formatRuleSummary(rule: CustomRule): string {
                       :disabled="!botLoginsDirty"
                       @click="saveBotLogins"
                     >
-                      Save
+                      {{ t('settings.presets.save') }}
                     </button>
                   </div>
                 </div>
@@ -1125,16 +1196,16 @@ function formatRuleSummary(rule: CustomRule): string {
               <div class="px-4 py-3 flex gap-4 items-center justify-between">
                 <label for="preset-pr-commit-pushed" class="flex-1 min-w-0 cursor-pointer">
                   <div class="text-xs text-neutral-900 font-medium dark:text-neutral-100">
-                    Silent PR commits
+                    {{ t('settings.presets.silentPrCommitsTitle') }}
                   </div>
                   <div class="text-[11.5px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                    Dismiss notifications when new commits are pushed to a PR without a comment.
+                    {{ t('settings.presets.silentPrCommitsDesc') }}
                   </div>
                 </label>
                 <ToggleSwitch
                   id="preset-pr-commit-pushed"
                   :model-value="settings.presets.prCommitPushed"
-                  aria-label="Silent PR commits"
+                  :aria-label="t('settings.presets.silentPrCommitsTitle')"
                   @update:model-value="updatePreset('prCommitPushed', $event)"
                 />
               </div>
@@ -1145,7 +1216,7 @@ function formatRuleSummary(rule: CustomRule): string {
             <div class="px-1 flex gap-1.5 items-center">
               <span class="i-lucide-workflow text-xs text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
               <h3 class="text-[11px] text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
-                CI & Deployments
+                {{ t('settings.presets.groupCi') }}
               </h3>
             </div>
 
@@ -1154,16 +1225,16 @@ function formatRuleSummary(rule: CustomRule): string {
                 <div class="px-4 py-3 flex gap-4 items-center justify-between">
                   <label for="preset-ci-activity" class="flex-1 min-w-0 cursor-pointer">
                     <div class="text-xs text-neutral-900 font-medium dark:text-neutral-100">
-                      All CI workflow runs
+                      {{ t('settings.presets.allCiTitle') }}
                     </div>
                     <div class="text-[11.5px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                      Dismiss all GitHub Actions workflow run notifications immediately.
+                      {{ t('settings.presets.allCiDesc') }}
                     </div>
                   </label>
                   <ToggleSwitch
                     id="preset-ci-activity"
                     :model-value="settings.presets.ciActivity"
-                    aria-label="All CI workflow runs"
+                    :aria-label="t('settings.presets.allCiTitle')"
                     @update:model-value="updatePreset('ciActivity', $event)"
                   />
                 </div>
@@ -1174,13 +1245,13 @@ function formatRuleSummary(rule: CustomRule): string {
                 >
                   <div class="mb-2 pl-3 flex gap-2 items-center justify-between">
                     <span class="text-[10.5px] text-neutral-500 tracking-wide font-medium uppercase dark:text-neutral-400">
-                      Fine-grained CI filters
+                      {{ t('settings.presets.fineGrainedCi') }}
                     </span>
                     <span
                       v-if="settings.presets.ciActivity"
                       class="text-[10.5px] text-neutral-500 font-medium px-1.75 py-0.25 border panel-border rounded-full bg-white dark:text-neutral-400 dark:bg-neutral-900"
                     >
-                      Covered by All CI
+                      {{ t('settings.presets.coveredByAllCi') }}
                     </span>
                   </div>
 
@@ -1188,16 +1259,16 @@ function formatRuleSummary(rule: CustomRule): string {
                     <div class="pb-2.5 flex gap-4 items-center justify-between">
                       <label for="preset-cancelled-ci" class="flex-1 min-w-0 cursor-pointer">
                         <div class="text-xs text-neutral-800 font-medium dark:text-neutral-200">
-                          Cancelled runs
+                          {{ t('settings.presets.cancelledRunsTitle') }}
                         </div>
                         <div class="text-[11px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                          Dismiss workflow runs that were cancelled before completing.
+                          {{ t('settings.presets.cancelledRunsDesc') }}
                         </div>
                       </label>
                       <ToggleSwitch
                         id="preset-cancelled-ci"
                         :model-value="settings.presets.cancelledCi"
-                        aria-label="Cancelled runs"
+                        :aria-label="t('settings.presets.cancelledRunsTitle')"
                         @update:model-value="updatePreset('cancelledCi', $event)"
                       />
                     </div>
@@ -1205,16 +1276,16 @@ function formatRuleSummary(rule: CustomRule): string {
                     <div class="pt-2.5 flex gap-4 items-center justify-between">
                       <label for="preset-outdated-ci" class="flex-1 min-w-0 cursor-pointer">
                         <div class="text-xs text-neutral-800 font-medium dark:text-neutral-200">
-                          Outdated runs
+                          {{ t('settings.presets.outdatedRunsTitle') }}
                         </div>
                         <div class="text-[11px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                          Dismiss runs superseded by a newer run or commit on the same branch.
+                          {{ t('settings.presets.outdatedRunsDesc') }}
                         </div>
                       </label>
                       <ToggleSwitch
                         id="preset-outdated-ci"
                         :model-value="settings.presets.outdatedCi"
-                        aria-label="Outdated runs"
+                        :aria-label="t('settings.presets.outdatedRunsTitle')"
                         @update:model-value="updatePreset('outdatedCi', $event)"
                       />
                     </div>
@@ -1225,16 +1296,16 @@ function formatRuleSummary(rule: CustomRule): string {
               <div class="px-4 py-3 flex gap-4 items-center justify-between">
                 <label for="preset-stale-approvals" class="flex-1 min-w-0 cursor-pointer">
                   <div class="text-xs text-neutral-900 font-medium dark:text-neutral-100">
-                    Deployment approval requests
+                    {{ t('settings.presets.deploymentApprovalsTitle') }}
                   </div>
                   <div class="text-[11.5px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                    Dismiss deployment approvals that are already approved or older than 24 hours.
+                    {{ t('settings.presets.deploymentApprovalsDesc') }}
                   </div>
                 </label>
                 <ToggleSwitch
                   id="preset-stale-approvals"
                   :model-value="settings.presets.staleOrResolvedApprovals"
-                  aria-label="Deployment approval requests"
+                  :aria-label="t('settings.presets.deploymentApprovalsTitle')"
                   @update:model-value="updatePreset('staleOrResolvedApprovals', $event)"
                 />
               </div>
@@ -1245,7 +1316,7 @@ function formatRuleSummary(rule: CustomRule): string {
             <div class="px-1 flex gap-1.5 items-center">
               <span class="i-lucide-clock text-xs text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
               <h3 class="text-[11px] text-neutral-600 tracking-wide font-semibold m-0 uppercase dark:text-neutral-400">
-                Stale & Releases
+                {{ t('settings.presets.groupStaleReleases') }}
               </h3>
             </div>
 
@@ -1253,10 +1324,10 @@ function formatRuleSummary(rule: CustomRule): string {
               <div class="px-4 py-3 flex gap-4 items-center justify-between">
                 <label for="preset-stale-review-ci" class="flex-1 min-w-0 cursor-pointer">
                   <div class="text-xs text-neutral-900 font-medium dark:text-neutral-100">
-                    Stale review & CI notifications
+                    {{ t('settings.presets.staleReviewCiTitle') }}
                   </div>
                   <div class="text-[11.5px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                    Dismiss review requests and CI alerts older than the set number of days.
+                    {{ t('settings.presets.staleReviewCiDesc') }}
                   </div>
                 </label>
                 <div class="flex shrink-0 gap-3 items-center">
@@ -1268,20 +1339,20 @@ function formatRuleSummary(rule: CustomRule): string {
                       type="number"
                       min="1"
                       max="90"
-                      aria-label="Stale threshold in days"
+                      :aria-label="t('settings.presets.staleThresholdAria')"
                       :disabled="!settings.presets.staleReviewOrCi"
                       :value="settings.presets.staleDays"
                       class="text-xs text-neutral-800 px-1.5 py-1 text-center outline-none border panel-border rounded-md bg-white w-13 tabular-nums dark:text-neutral-200 focus:border-sky-500 dark:bg-neutral-950 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-sky-500/70"
                       @change="updatePreset('staleDays', Math.max(1, Math.min(90, Number(($event.target as HTMLInputElement).value) || 2)))"
                     >
                     <span class="text-[11.5px] text-neutral-500 dark:text-neutral-400">
-                      {{ settings.presets.staleDays === 1 ? 'day' : 'days' }}
+                      {{ settings.presets.staleDays === 1 ? t('settings.presets.dayOne') : t('settings.presets.dayOther') }}
                     </span>
                   </div>
                   <ToggleSwitch
                     id="preset-stale-review-ci"
                     :model-value="settings.presets.staleReviewOrCi"
-                    aria-label="Stale review and CI notifications"
+                    :aria-label="t('settings.presets.staleReviewCiTitle')"
                     @update:model-value="updatePreset('staleReviewOrCi', $event)"
                   />
                 </div>
@@ -1290,16 +1361,16 @@ function formatRuleSummary(rule: CustomRule): string {
               <div class="px-4 py-3 flex gap-4 items-center justify-between">
                 <label for="preset-older-releases" class="flex-1 min-w-0 cursor-pointer">
                   <div class="text-xs text-neutral-900 font-medium dark:text-neutral-100">
-                    Older release tags
+                    {{ t('settings.presets.olderReleasesTitle') }}
                   </div>
                   <div class="text-[11.5px] text-neutral-500 leading-snug mt-0.5 dark:text-neutral-400">
-                    Keep only the latest release tag per repository or package and dismiss older tags.
+                    {{ t('settings.presets.olderReleasesDesc') }}
                   </div>
                 </label>
                 <ToggleSwitch
                   id="preset-older-releases"
                   :model-value="settings.presets.olderReleases"
-                  aria-label="Older release tags"
+                  :aria-label="t('settings.presets.olderReleasesTitle')"
                   @update:model-value="updatePreset('olderReleases', $event)"
                 />
               </div>
@@ -1310,97 +1381,97 @@ function formatRuleSummary(rule: CustomRule): string {
         <div v-else class="space-y-4">
           <div class="p-4 border panel-border rounded-lg">
             <h3 class="text-xs text-neutral-600 tracking-wide font-semibold m-0 mb-3 uppercase dark:text-neutral-400">
-              Add Custom Rule
+              {{ t('settings.custom.title') }}
             </h3>
             <div class="gap-2.5 grid grid-cols-2">
               <input
                 v-model="newRule.name"
                 type="text"
-                aria-label="Rule name"
-                placeholder="Rule name (required)"
+                :aria-label="t('settings.custom.nameAria')"
+                :placeholder="t('settings.custom.namePlaceholder')"
                 class="text-xs text-neutral-800 px-2.5 py-1.5 outline-none border panel-border rounded bg-white col-span-2 dark:text-neutral-100 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
               >
               <input
                 v-model="newRule.repoPattern"
                 type="text"
-                aria-label="Repository glob pattern"
-                placeholder="Repo glob (e.g. antfu/* or owner/repo)"
+                :aria-label="t('settings.custom.repoAria')"
+                :placeholder="t('settings.custom.repoPlaceholder')"
                 class="text-xs text-neutral-800 px-2.5 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
               >
               <input
                 v-model="newRule.titleRegex"
                 type="text"
-                aria-label="Title regular expression"
-                placeholder="Title regex (e.g. ^chore\\(release\\))"
+                :aria-label="t('settings.custom.titleRegexAria')"
+                :placeholder="t('settings.custom.titleRegexPlaceholder')"
                 class="text-xs text-neutral-800 px-2.5 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
               >
               <select
                 v-model="newRule.reason"
-                aria-label="Notification reason"
+                :aria-label="t('settings.custom.reasonAria')"
                 class="text-xs text-neutral-800 px-2 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
               >
                 <option value="">
-                  Any reason
+                  {{ t('settings.custom.anyReason') }}
                 </option>
                 <option v-for="r in reasonOptions" :key="r" :value="r">
-                  {{ r }}
+                  {{ getReasonLabel(r, locale) }}
                 </option>
               </select>
               <select
                 v-model="newRule.state"
-                aria-label="Subject state"
+                :aria-label="t('settings.custom.stateAria')"
                 class="text-xs text-neutral-800 px-2 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
               >
                 <option value="">
-                  Any state
+                  {{ t('settings.custom.anyState') }}
                 </option>
                 <option v-for="s in stateOptions" :key="s" :value="s">
-                  {{ s }}
+                  {{ getStateOptionLabel(s) }}
                 </option>
               </select>
               <input
                 v-model="newRule.authorPattern"
                 type="text"
-                aria-label="Author pattern"
-                placeholder="Author pattern (e.g. *bot*)"
+                :aria-label="t('settings.custom.authorAria')"
+                :placeholder="t('settings.custom.authorPlaceholder')"
                 class="text-xs text-neutral-800 px-2.5 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
               >
               <input
                 v-model="newRule.olderThanDays"
                 type="number"
                 min="1"
-                aria-label="Older than days"
-                placeholder="Older than N days"
+                :aria-label="t('settings.custom.olderThanAria')"
+                :placeholder="t('settings.custom.olderThanPlaceholder')"
                 class="text-xs text-neutral-800 px-2.5 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
               >
               <select
                 v-model="newRule.readState"
-                aria-label="Read state"
+                :aria-label="t('settings.custom.readStateAria')"
                 class="text-xs text-neutral-800 px-2 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
               >
                 <option value="any">
-                  Read or unread
+                  {{ t('settings.custom.readStateAny') }}
                 </option>
                 <option value="unread">
-                  Unread only
+                  {{ t('settings.custom.readStateUnread') }}
                 </option>
                 <option value="read">
-                  Already read only
+                  {{ t('settings.custom.readStateRead') }}
                 </option>
               </select>
               <select
                 v-model="newRule.action"
-                aria-label="Rule action"
+                :aria-label="t('settings.custom.actionAria')"
                 class="text-xs text-neutral-800 px-2 py-1.5 outline-none border panel-border rounded bg-white dark:text-neutral-100 focus:border-sky-500 dark:bg-neutral-950 focus-visible:ring-2 focus-visible:ring-sky-500/70"
               >
                 <option value="markDone">
-                  Action: Mark Done
+                  {{ t('settings.custom.actionMarkDone') }}
                 </option>
                 <option value="markRead">
-                  Action: Mark Read
+                  {{ t('settings.custom.actionMarkRead') }}
                 </option>
                 <option value="unsubscribe">
-                  Action: Unsubscribe & Done
+                  {{ t('settings.custom.actionUnsubscribe') }}
                 </option>
               </select>
             </div>
@@ -1408,7 +1479,7 @@ function formatRuleSummary(rule: CustomRule): string {
             <div class="mt-3 flex items-center justify-between">
               <label class="text-xs text-neutral-600 flex gap-1.5 cursor-pointer items-center dark:text-neutral-300">
                 <input v-model="newRule.botOnly" type="checkbox">
-                <span>Bot authors only</span>
+                <span>{{ t('settings.custom.botOnly') }}</span>
               </label>
 
               <button
@@ -1417,7 +1488,7 @@ function formatRuleSummary(rule: CustomRule): string {
                 :disabled="!newRule.name.trim()"
                 @click="addCustomRule"
               >
-                Add Rule
+                {{ t('settings.custom.addRule') }}
               </button>
             </div>
           </div>
@@ -1426,7 +1497,7 @@ function formatRuleSummary(rule: CustomRule): string {
             v-if="customRules.length === 0"
             class="text-xs text-neutral-500 py-8 text-center border panel-border rounded-lg border-dashed dark:text-neutral-400"
           >
-            No custom rules yet.
+            {{ t('settings.custom.empty') }}
           </div>
 
           <div
@@ -1443,15 +1514,15 @@ function formatRuleSummary(rule: CustomRule): string {
               <div class="min-w-0">
                 <div class="text-xs font-medium truncate">{{ rule.name }}</div>
                 <div class="text-[11px] text-neutral-600 truncate dark:text-neutral-400">
-                  {{ formatRuleSummary(rule) }} → <strong>{{ rule.action }}</strong>
+                  {{ formatRuleSummary(rule) }} → <strong>{{ formatRuleActionLabel(rule.action, locale) }}</strong>
                 </div>
               </div>
             </label>
             <button
               type="button"
               class="icon-btn hover:text-red-600! dark:hover:text-red-400!"
-              title="Delete rule"
-              :aria-label="`Delete rule ${rule.name}`"
+              :title="t('settings.custom.deleteRule')"
+              :aria-label="t('settings.custom.deleteRuleAria', { name: rule.name })"
               @click="deleteCustomRule(rule.id)"
             >
               <span class="i-lucide-trash-2 text-xs" aria-hidden="true" />

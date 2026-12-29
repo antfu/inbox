@@ -100,6 +100,47 @@ describe('buildPreviewCardModel', () => {
     expect(model.loading).toBe(false)
   })
 
+  it('localizes preview card labels and relative times for Chinese locales', () => {
+    const summary: ThreadSummary = {
+      state: 'merged',
+      author: { login: 'antfu', isBot: false },
+      authorAssociation: 'OWNER',
+      createdAt: '2026-12-21T10:00:00.000Z',
+      updatedAt: '2026-12-22T10:00:00.000Z',
+      labels: [],
+      commentCount: 2,
+      additions: 10,
+      deletions: 4,
+      changedFiles: 3,
+      reviewDecision: 'APPROVED',
+      latestComment: {
+        author: { login: 'reviewer', isBot: false },
+        bodyExcerpt: 'LGTM',
+        createdAt: '2026-12-22T09:55:00.000Z',
+      },
+      fetchedAt: 500,
+    }
+
+    const model = buildPreviewCardModel(
+      makeItem({ pinned: true }),
+      summary,
+      false,
+      'light',
+      Date.parse('2026-12-22T10:00:00.000Z'),
+      'zh-CN',
+    )
+
+    expect(model.locale).toBe('zh-CN')
+    expect(model.stateLabel).toBe('已合并')
+    expect(model.reasonLabel).toBe('请求审查')
+    expect(model.authorRole).toBe('所有者')
+    expect(model.review?.label).toBe('已批准')
+    expect(model.pinnedLabel).toBe('已置顶')
+    expect(model.openedLabel).toBe('创建：1天')
+    expect(model.changedFilesLabel).toBe('· 3 个文件')
+    expect(model.latestComment?.heading).toBe('最新 · reviewer')
+  })
+
   it('hides CONTRIBUTOR/NONE/MANNEQUIN roles and shows only permissioned or first-time roles', () => {
     const baseSummary: ThreadSummary = {
       state: 'open',

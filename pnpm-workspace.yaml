@@ -37,6 +37,8 @@ catalogs:
     '@antfu/eslint-config': ^10.0.0
     '@antfu/ni': ^30.6.0
     '@unocss/eslint-plugin': ^66.14.0
+    '@x18n/cli': ^0.3.3
+    '@x18n/core': ^0.3.3
     bumpp: ^10.4.1
     electron: ^45.8.2
     electron-builder: ^26.18.0

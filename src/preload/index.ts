@@ -14,6 +14,7 @@ import type {
   PinMetaPatch,
   RefinedGitHubExtensionState,
   RepoContextMenuPayload,
+  ResolvedLocale,
   SidebarContextMenuAction,
   SyncStatus,
   ThreadSummary,
@@ -78,6 +79,7 @@ const api: IpcApi = {
   onExternalGitHubUrlOpened: cb => subscribe<string>(IPC_CHANNELS.eventExternalGitHubUrlOpened, cb),
   onBrowserState: cb => subscribe<BrowserPaneState>(IPC_CHANNELS.eventBrowserState, cb),
   onThemeResolved: cb => subscribe<'light' | 'dark'>(IPC_CHANNELS.eventThemeResolved, cb),
+  onLocaleResolved: cb => subscribe<ResolvedLocale>(IPC_CHANNELS.eventLocaleResolved, cb),
   onTrafficLightsChanged: cb => subscribe<boolean>(IPC_CHANNELS.eventTrafficLightsChanged, cb),
   onShortcutMarkDone: (cb) => {
     const listener = (): void => cb()

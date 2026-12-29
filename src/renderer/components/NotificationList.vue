@@ -12,6 +12,7 @@ import { GRAPHQL_BATCH_SIZE } from '../../shared/constants'
 import { splitRepoFullName } from '../../shared/filter'
 import { isEnrichableSubject } from '../../shared/leave-refetch'
 import { getRowDisplaySignature, hasRequiredEnrichmentFields, rowDisplayToEnrichOptions } from '../../shared/row-display'
+import { useI18n } from '../composables/useI18n'
 import { useVirtualList } from '../composables/useVirtualList'
 import NotificationRow from './NotificationRow.vue'
 import RepoCountBadge from './RepoCountBadge.vue'
@@ -58,6 +59,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 const scrollRef = useTemplateRef<HTMLDivElement>('scrollRef')
 const repoHeaderRef = useTemplateRef<HTMLDivElement>('repoHeaderRef')
@@ -204,11 +206,11 @@ onBeforeUnmount(() => {
     <div
       v-if="multiSelectActive && activeListItems.length > 0"
       role="region"
-      aria-label="Selection actions"
+      :aria-label="t('list.selectionActions')"
       class="px-3 py-1.5 border-b border-sky-500/25 bg-sky-500/8 flex shrink-0 gap-2 items-center justify-between dark:bg-sky-500/12"
     >
       <span class="text-[11.5px] text-sky-900 font-medium truncate tabular-nums dark:text-sky-200">
-        {{ multiSelectedCount }} selected
+        {{ t('list.selectedCount', { count: multiSelectedCount }) }}
       </span>
 
       <div class="flex shrink-0 gap-1 items-center">
@@ -217,25 +219,25 @@ onBeforeUnmount(() => {
           class="text-[11px] text-neutral-700 font-medium px-1.5 py-0.75 border-0 rounded bg-transparent cursor-pointer transition-colors dark:text-neutral-200 focus-visible:outline-none hover:bg-neutral-200/70 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:bg-neutral-800/80"
           @click="allVisibleSelected ? emit('clearMultiSelect') : emit('selectAllVisible')"
         >
-          {{ allVisibleSelected ? 'Deselect all' : 'Select all' }}
+          {{ allVisibleSelected ? t('list.deselectAll') : t('list.selectAll') }}
         </button>
 
         <button
           type="button"
           class="text-[11px] text-emerald-900 font-medium px-2 py-0.75 border border-emerald-600/30 rounded bg-emerald-500/15 inline-flex gap-1 cursor-pointer transition-colors items-center dark:text-emerald-200 focus-visible:outline-none dark:bg-emerald-500/20 hover:bg-emerald-500/25 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:bg-emerald-500/30"
-          :title="`Mark ${multiSelectedCount} selected done (x)`"
+          :title="t('list.markSelectedDoneTitle', { count: multiSelectedCount })"
           @click="emit('markSelectedDone')"
         >
           <span class="i-lucide-check-check text-xs shrink-0" aria-hidden="true" />
-          <span class="hidden @[320px]:inline">Mark done</span>
-          <span class="@[320px]:hidden">Done</span>
+          <span class="hidden @[320px]:inline">{{ t('list.markDone') }}</span>
+          <span class="@[320px]:hidden">{{ t('list.doneShort') }}</span>
         </button>
 
         <button
           type="button"
           class="icon-btn p-1!"
-          title="Clear selection (Esc)"
-          aria-label="Clear selection"
+          :title="t('list.clearSelectionTitle')"
+          :aria-label="t('list.clearSelectionAria')"
           @click="emit('clearMultiSelect')"
         >
           <span class="i-lucide-x text-xs" aria-hidden="true" />
@@ -259,19 +261,19 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="text-[11px] text-neutral-600 font-medium p-0 border-0 rounded bg-transparent inline-flex gap-1 cursor-pointer transition-colors items-center dark:text-neutral-400 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:text-neutral-100"
-              title="Back to Repositories (Esc)"
+              :title="t('list.backToReposTitle')"
               @click="emit('closeRepo')"
             >
               <span class="i-lucide-arrow-left text-xs" aria-hidden="true" />
-              <span>Repositories</span>
+              <span>{{ t('list.repositories') }}</span>
             </button>
 
             <button
               type="button"
               class="icon-btn text-[11px] -mr-1 p-1! hover:text-emerald-700! dark:hover:text-emerald-400!"
               :disabled="activeRepoGroup.items.length === 0"
-              :title="`Mark all ${activeRepoGroup.items.length} in ${activeRepoGroup.repoFullName} done`"
-              :aria-label="`Mark all ${activeRepoGroup.items.length} in ${activeRepoGroup.repoFullName} done`"
+              :title="t('list.markAllInRepoDone', { count: activeRepoGroup.items.length, repo: activeRepoGroup.repoFullName })"
+              :aria-label="t('list.markAllInRepoDone', { count: activeRepoGroup.items.length, repo: activeRepoGroup.repoFullName })"
               @click="emit('markRepoDone', activeRepoGroup.repoFullName)"
             >
               <span class="i-lucide-check-check text-xs" aria-hidden="true" />
@@ -282,7 +284,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="group p-0 text-left border-0 rounded bg-transparent flex gap-2 min-w-0 cursor-pointer items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
-              :title="`Open ${activeRepoGroup.repoFullName} in browser`"
+              :title="t('list.openRepoInBrowser', { repo: activeRepoGroup.repoFullName })"
               @click="emit('openRepoHomepage', activeRepoGroup.repoFullName)"
             >
               <img
@@ -326,10 +328,10 @@ onBeforeUnmount(() => {
         >
           <span class="i-lucide-inbox text-2xl mb-2 opacity-60" aria-hidden="true" />
           <p class="text-xs text-neutral-700 font-medium m-0 dark:text-neutral-200">
-            All clear
+            {{ t('list.allClear') }}
           </p>
           <p class="text-[11px] mt-1">
-            No notifications match the current view.
+            {{ t('list.noNotifications') }}
           </p>
         </div>
 
@@ -370,7 +372,7 @@ onBeforeUnmount(() => {
       >
         <span class="i-lucide-loader-2 text-xl mb-2 opacity-60 animate-spin" aria-hidden="true" />
         <p class="text-xs text-neutral-700 font-medium m-0 dark:text-neutral-200">
-          {{ enriching ? 'Auto-dismissing notifications…' : 'Loading notifications…' }}
+          {{ enriching ? t('list.autoDismissing') : t('list.loading') }}
         </p>
       </div>
 
@@ -380,10 +382,10 @@ onBeforeUnmount(() => {
       >
         <span class="i-lucide-inbox text-2xl mb-2 opacity-60" aria-hidden="true" />
         <p class="text-xs text-neutral-700 font-medium m-0 dark:text-neutral-200">
-          All clear
+          {{ t('list.allClear') }}
         </p>
         <p class="text-[11px] mt-1">
-          No notifications match the current view.
+          {{ t('list.noNotifications') }}
         </p>
       </div>
 

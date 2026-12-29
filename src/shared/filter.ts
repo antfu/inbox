@@ -5,9 +5,11 @@ import type {
   NotificationItem,
   NotificationReason,
   RepoGroup,
+  ResolvedLocale,
   SubjectTypeFilter,
 } from './types'
 import { MENTION_REVIEW_REASONS, PARTICIPATING_REASONS } from './constants'
+import { createTranslator } from './i18n'
 import { getPinPriorityRank } from './pin'
 
 const updatedAtMsCache = new WeakMap<NotificationItem, number>()
@@ -300,25 +302,28 @@ export function groupNotificationsByRepo(items: NotificationItem[]): RepoGroup[]
   return result
 }
 
-export function formatRelativeTime(isoDate: string, now = Date.now()): string {
+export function formatRelativeTime(isoDate: string, now = Date.now(), locale: ResolvedLocale = 'en'): string {
   const ts = Date.parse(isoDate)
   if (Number.isNaN(ts))
     return ''
 
+  const t = createTranslator(locale)
   const diffSeconds = Math.max(0, Math.floor((now - ts) / 1000))
   if (diffSeconds < 60)
-    return 'now'
+    return t('time.now')
   const diffMinutes = Math.floor(diffSeconds / 60)
   if (diffMinutes < 60)
-    return `${diffMinutes}m`
+    return t('time.minutes', { count: diffMinutes })
   const diffHours = Math.floor(diffMinutes / 60)
   if (diffHours < 24)
-    return `${diffHours}h`
+    return t('time.hours', { count: diffHours })
   const diffDays = Math.floor(diffHours / 24)
   if (diffDays < 30)
-    return `${diffDays}d`
+    return t('time.days', { count: diffDays })
   const diffMonths = Math.floor(diffDays / 30)
   if (diffMonths < 12)
-    return `${diffMonths}mo`
-  return `${Math.floor(diffMonths / 12)}y`
+    return t('time.months', { count: diffMonths })
+  return t('time.years', {
+    count: Math.floor(diffMonths / 12),
+  })
 }

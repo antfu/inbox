@@ -238,4 +238,27 @@ describe('sidebar filter trays across full 260px–800px resize range', () => {
     expect(computeRowsAtSidebarWidth(fiveCategories, 480)).toEqual([5])
     expect(computeRowsAtSidebarWidth(fiveCategories, 543)).toEqual([5])
   })
+
+  it('estimates full-width CJK glyphs wider than ASCII labels and balances CJK rows cleanly', () => {
+    const asciiWidth = estimateFilterButtonWidth('Repos', 10, true)
+    const cjkWidth = estimateFilterButtonWidth('已自动忽略', 10, true)
+    expect(cjkWidth).toBeGreaterThan(asciiWidth)
+
+    const zhModeTabs = [
+      { label: '仓库', count: 109 },
+      { label: '收件箱', count: 443 },
+      { label: '未读', count: 306 },
+      { label: '提及', count: 108 },
+      { label: '参与', count: 148 },
+      { label: '置顶', count: 0 },
+      { label: '已忽略', count: 500 },
+    ]
+
+    expect(computeRowsAtSidebarWidth(zhModeTabs, 480)).toEqual([4, 3])
+    expect(shouldShowFilterLabels([
+      { label: '拉取请求', count: 120 },
+      { label: '安全警报', count: 80 },
+      { label: '自动忽略', count: 500 },
+    ], 220)).toBe(false)
+  })
 })

@@ -1,4 +1,5 @@
-import type { AppSettings, NotificationReason, ReactionCounts } from './types'
+import type { AppSettings, NotificationReason, ReactionCounts, ResolvedLocale } from './types'
+import { createTranslator } from './i18n'
 import { DEFAULT_REFINED_GITHUB_USERSCRIPT_SETTINGS } from './refined-github-userscript'
 import { DEFAULT_ROW_DISPLAY_SETTINGS } from './row-display'
 
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoDismissEnabled: true,
   dryRun: true,
   theme: 'system',
+  language: 'system',
   openNotificationsIn: 'built-in',
   fallbackBrowser: null,
   grouping: 'repo',
@@ -100,6 +102,11 @@ export const REASON_META: Record<NotificationReason, ReasonMeta> = {
   unknown: { label: 'activity', colorClass: 'text-neutral-500 dark:text-neutral-400 bg-neutral-500/10' },
 }
 
+export function getReasonLabel(reason: NotificationReason, locale: ResolvedLocale = 'en'): string {
+  const t = createTranslator(locale)
+  return t(`reason.${reason}`)
+}
+
 export const REACTION_EMOJI: Record<keyof ReactionCounts, string> = {
   thumbsUp: '👍',
   thumbsDown: '👎',
@@ -170,6 +177,7 @@ export const IPC_CHANNELS = {
   eventExternalGitHubUrlOpened: 'event:external-github-url-opened',
   eventBrowserState: 'event:browser-state',
   eventThemeResolved: 'event:theme-resolved',
+  eventLocaleResolved: 'event:locale-resolved',
   eventTrafficLightsChanged: 'event:traffic-lights-changed',
   eventShortcutMarkDone: 'event:shortcut-mark-done',
   eventOpenSettings: 'event:open-settings',

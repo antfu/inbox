@@ -291,4 +291,51 @@ describe('createRepoContextMenuTemplate', () => {
     expect(actions.copyUrl).not.toHaveBeenCalled()
     expect(actions.unsubscribeRepo).not.toHaveBeenCalled()
   })
+
+  it('localizes item and repository context menu labels for zh-CN and zh-TW', () => {
+    const itemTemplate = createItemContextMenuTemplate({
+      id: 'notif-1',
+      url: 'https://github.com/antfu/inbox/pull/1',
+      pinned: true,
+      pinPriority: 'high',
+      pinNote: 'note',
+      x: 10,
+      y: 20,
+    }, {
+      markDone: vi.fn(),
+      togglePin: vi.fn(),
+      setPinPriority: vi.fn(),
+      editPinNote: vi.fn(),
+      unsubscribe: vi.fn(),
+      openExternal: vi.fn(),
+      copyUrl: vi.fn(),
+    }, 'zh-CN')
+
+    expect(itemTemplate.map(item => item.label ?? item.type)).toEqual([
+      '标记为已完成',
+      '取消置顶',
+      '设置优先级',
+      '编辑备注…',
+      '取消订阅并静音此主题…',
+      'separator',
+      '在默认浏览器中打开',
+      '拷贝链接',
+    ])
+
+    const repoTemplate = createRepoContextMenuTemplate({
+      repoFullName: 'antfu/inbox',
+      itemCount: 3,
+      x: 0,
+      y: 0,
+    }, {
+      openRepository: vi.fn(),
+      openExternal: vi.fn(),
+      copyUrl: vi.fn(),
+      markAllDone: vi.fn(),
+      unsubscribeRepo: vi.fn(),
+    }, 'zh-TW')
+
+    expect(repoTemplate.some(item => item.label === '全部標記為已完成 (3)')).toBe(true)
+    expect(repoTemplate.some(item => item.label === '開啟儲存庫')).toBe(true)
+  })
 })

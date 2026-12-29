@@ -3,12 +3,14 @@ import type { SemanticBadgeTone, VisibleReviewDecision } from '../shared/row-dis
 import type {
   EnrichedState,
   NotificationItem,
+  ResolvedLocale,
   SubjectKind,
   ThreadSummary,
 } from '../shared/types'
-import { REASON_META } from '../shared/constants'
+import { getReasonLabel, REASON_META } from '../shared/constants'
 import { formatRelativeTime } from '../shared/filter'
 import { formatLabelColors, formatPreviewCardShadow } from '../shared/hover-preview'
+import { createTranslator } from '../shared/i18n'
 import {
   getReasonBadgeTone,
   getVisibleAuthorRoleLabel,
@@ -47,11 +49,13 @@ interface PreviewLabelModel {
 interface PreviewLatestCommentModel {
   authorLogin?: string
   authorAvatarUrl?: string
+  heading: string
   relativeTime?: string
   bodyExcerpt: string
 }
 
 interface PreviewCardModel {
+  locale: ResolvedLocale
   theme: 'light' | 'dark'
   repoFullName: string
   subjectNumber?: number
@@ -65,16 +69,19 @@ interface PreviewCardModel {
   relativeTime: string
   unread: boolean
   pinned: boolean
+  pinnedLabel: string
   authorLogin?: string
   authorAvatarUrl?: string
   authorRole?: string
-  createdRelativeTime?: string
+  openedLabel?: string
   commentCount?: number
+  commentCountTitle?: string
   labels: PreviewLabelModel[]
   bodyExcerpt?: string
   additions?: number
   deletions?: number
   changedFiles?: number
+  changedFilesLabel?: string
   review?: VisibleReviewDecision
   headRefName?: string
   baseRefName?: string
@@ -82,10 +89,12 @@ interface PreviewCardModel {
   loading: boolean
 }
 
+type StateLabelKey = 'open' | 'closed' | 'merged' | 'draft' | 'release' | 'commit' | 'workflow' | 'security' | 'discussion'
+
 interface StateVisual {
   iconKey: PreviewIconKey
   iconTone: PreviewTone
-  stateLabel?: string
+  stateLabelKey?: StateLabelKey
   stateTone?: PreviewTone
 }
 
@@ -93,25 +102,25 @@ const STATIC_KIND_VISUALS: Partial<Record<SubjectKind, StateVisual>> = {
   release: {
     iconKey: 'release',
     iconTone: 'sky',
-    stateLabel: 'Release',
+    stateLabelKey: 'release',
     stateTone: 'sky',
   },
   commit: {
     iconKey: 'commit',
     iconTone: 'neutral',
-    stateLabel: 'Commit',
+    stateLabelKey: 'commit',
     stateTone: 'neutral',
   },
   check_suite: {
     iconKey: 'check-suite',
     iconTone: 'neutral',
-    stateLabel: 'Workflow',
+    stateLabelKey: 'workflow',
     stateTone: 'neutral',
   },
   security_alert: {
     iconKey: 'security',
     iconTone: 'red',
-    stateLabel: 'Security',
+    stateLabelKey: 'security',
     stateTone: 'red',
   },
 }
@@ -120,25 +129,25 @@ const PR_STATE_VISUALS: Record<EnrichedState, StateVisual> = {
   merged: {
     iconKey: 'pr-merged',
     iconTone: 'purple',
-    stateLabel: 'Merged',
+    stateLabelKey: 'merged',
     stateTone: 'purple',
   },
   closed: {
     iconKey: 'pr-closed',
     iconTone: 'red',
-    stateLabel: 'Closed',
+    stateLabelKey: 'closed',
     stateTone: 'red',
   },
   draft: {
     iconKey: 'pr-draft',
     iconTone: 'neutral',
-    stateLabel: 'Draft',
+    stateLabelKey: 'draft',
     stateTone: 'neutral',
   },
   open: {
     iconKey: 'pr-open',
     iconTone: 'emerald',
-    stateLabel: 'Open',
+    stateLabelKey: 'open',
     stateTone: 'emerald',
   },
   unknown: { iconKey: 'pr-open', iconTone: 'emerald' },
@@ -148,13 +157,13 @@ const ISSUE_STATE_VISUALS: Record<EnrichedState, StateVisual> = {
   closed: {
     iconKey: 'issue-closed',
     iconTone: 'purple',
-    stateLabel: 'Closed',
+    stateLabelKey: 'closed',
     stateTone: 'purple',
   },
   open: {
     iconKey: 'issue-open',
     iconTone: 'emerald',
-    stateLabel: 'Open',
+    stateLabelKey: 'open',
     stateTone: 'emerald',
   },
   merged: { iconKey: 'issue-open', iconTone: 'emerald' },
@@ -166,31 +175,31 @@ const DISCUSSION_STATE_VISUALS: Record<EnrichedState, StateVisual> = {
   closed: {
     iconKey: 'discussion-closed',
     iconTone: 'neutral',
-    stateLabel: 'Closed',
+    stateLabelKey: 'closed',
     stateTone: 'neutral',
   },
   open: {
     iconKey: 'discussion-open',
     iconTone: 'emerald',
-    stateLabel: 'Open',
+    stateLabelKey: 'open',
     stateTone: 'emerald',
   },
   merged: {
     iconKey: 'discussion-open',
     iconTone: 'emerald',
-    stateLabel: 'Discussion',
+    stateLabelKey: 'discussion',
     stateTone: 'emerald',
   },
   draft: {
     iconKey: 'discussion-open',
     iconTone: 'emerald',
-    stateLabel: 'Discussion',
+    stateLabelKey: 'discussion',
     stateTone: 'emerald',
   },
   unknown: {
     iconKey: 'discussion-open',
     iconTone: 'emerald',
-    stateLabel: 'Discussion',
+    stateLabelKey: 'discussion',
     stateTone: 'emerald',
   },
 }
@@ -213,71 +222,103 @@ function sanitizeImageUrl(url: string | undefined): string | undefined {
     : undefined
 }
 
+function buildLatestCommentModel(
+  latestComment: ThreadSummary['latestComment'],
+  now: number,
+  locale: ResolvedLocale,
+): PreviewLatestCommentModel | undefined {
+  if (!latestComment)
+    return undefined
+  const t = createTranslator(locale)
+  return {
+    authorLogin: latestComment.author?.login,
+    authorAvatarUrl: sanitizeImageUrl(latestComment.author?.avatarUrl),
+    heading: latestComment.author?.login
+      ? t('preview.latestBy', { author: latestComment.author.login })
+      : t('preview.latestComment'),
+    relativeTime: latestComment.createdAt
+      ? formatRelativeTime(latestComment.createdAt, now, locale)
+      : undefined,
+    bodyExcerpt: latestComment.bodyExcerpt,
+  }
+}
+
 export function buildPreviewCardModel(
   item: NotificationItem,
   summary: ThreadSummary | null,
   loading: boolean,
   theme: 'light' | 'dark',
   now = Date.now(),
+  locale: ResolvedLocale = 'en',
 ): PreviewCardModel {
+  const t = createTranslator(locale)
   const effectiveState = summary?.state ?? item.enrichment?.state ?? 'unknown'
   const visual = resolveStateVisual(item.subjectKind, effectiveState)
   const reasonMeta = REASON_META[item.reason] ?? REASON_META.unknown
   const author = summary?.author ?? item.enrichment?.author
-  const authorRole = getVisibleAuthorRoleLabel(summary?.authorAssociation ?? item.enrichment?.authorAssociation)
+  const authorRole = getVisibleAuthorRoleLabel(summary?.authorAssociation ?? item.enrichment?.authorAssociation, locale)
   const commentCount = summary?.commentCount ?? item.enrichment?.commentCount
+  const createdRelativeTime = summary?.createdAt
+    ? formatRelativeTime(summary.createdAt, now, locale)
+    : undefined
 
-  const labels: PreviewLabelModel[] = (summary?.labels ?? []).slice(0, 5).map((label) => {
-    const style = formatLabelColors(label.color, theme)
-    return {
-      name: label.name,
-      ...style,
-    }
-  })
+  const labels: PreviewLabelModel[] = (summary?.labels ?? []).slice(0, 5).map(label => ({
+    name: label.name,
+    ...formatLabelColors(label.color, theme),
+  }))
 
-  const latestComment: PreviewLatestCommentModel | undefined = summary?.latestComment
-    ? {
-        authorLogin: summary.latestComment.author?.login,
-        authorAvatarUrl: sanitizeImageUrl(summary.latestComment.author?.avatarUrl),
-        relativeTime: summary.latestComment.createdAt
-          ? formatRelativeTime(summary.latestComment.createdAt, now)
-          : undefined,
-        bodyExcerpt: summary.latestComment.bodyExcerpt,
-      }
+  const commentCountTitle = typeof commentCount === 'number' && commentCount > 0
+    ? (commentCount === 1
+        ? t('row.commentOne', { count: commentCount })
+        : t('row.commentOther', { count: commentCount }))
+    : undefined
+
+  const changedFilesLabel = typeof summary?.changedFiles === 'number'
+    ? (summary.changedFiles === 1
+        ? t('preview.fileOne', { count: summary.changedFiles })
+        : t('preview.fileOther', { count: summary.changedFiles }))
     : undefined
 
   return {
+    locale,
     theme,
     repoFullName: item.repoFullName,
     subjectNumber: resolveSubjectNumber(item),
     title: item.title,
     iconKey: visual.iconKey,
     iconTone: visual.iconTone,
-    stateLabel: visual.stateLabel,
+    stateLabel: visual.stateLabelKey
+      ? t(`state.${visual.stateLabelKey}`)
+      : undefined,
     stateTone: visual.stateTone,
-    reasonLabel: reasonMeta.hidden ? undefined : reasonMeta.label,
+    reasonLabel: reasonMeta.hidden
+      ? undefined
+      : getReasonLabel(item.reason, locale),
     reasonTone: reasonMeta.hidden
       ? undefined
       : getReasonBadgeTone(item.reason),
-    relativeTime: formatRelativeTime(item.updatedAt, now),
+    relativeTime: formatRelativeTime(item.updatedAt, now, locale),
     unread: item.unread,
     pinned: item.pinned,
+    pinnedLabel: t('preview.pinned'),
     authorLogin: author?.login,
     authorAvatarUrl: sanitizeImageUrl(author?.avatarUrl),
     authorRole,
-    createdRelativeTime: summary?.createdAt
-      ? formatRelativeTime(summary.createdAt, now)
+    openedLabel: createdRelativeTime
+      ? t('preview.opened', { time: createdRelativeTime })
       : undefined,
     commentCount,
+    commentCountTitle,
     labels,
     bodyExcerpt: summary?.bodyExcerpt,
     additions: summary?.additions ?? item.enrichment?.additions,
     deletions: summary?.deletions ?? item.enrichment?.deletions,
     changedFiles: summary?.changedFiles,
-    review: getVisibleReviewDecision(summary?.reviewDecision ?? item.enrichment?.reviewDecision),
+    changedFilesLabel,
+    review: getVisibleReviewDecision(summary?.reviewDecision ?? item.enrichment?.reviewDecision, locale),
     headRefName: summary?.headRefName,
     baseRefName: summary?.baseRefName,
-    latestComment,
+    latestComment: buildLatestCommentModel(summary?.latestComment, now, locale),
     loading,
   }
 }
@@ -821,18 +862,18 @@ export function buildPreviewOverlayHtml(): string {
     if (model.authorRole) {
       meta.appendChild(el('span', 'role-chip', model.authorRole));
     }
-    if (model.createdRelativeTime) {
-      meta.appendChild(el('span', 'time', 'opened ' + model.createdRelativeTime));
+    if (model.openedLabel) {
+      meta.appendChild(el('span', 'time', model.openedLabel));
     }
     if (model.reasonLabel) {
       meta.appendChild(makeChip(model.reasonLabel, model.reasonTone));
     }
     if (model.pinned) {
-      meta.appendChild(makeChip('pinned', 'amber', 'pin'));
+      meta.appendChild(makeChip(model.pinnedLabel, 'amber', 'pin'));
     }
     if (typeof model.commentCount === 'number' && model.commentCount > 0) {
       const count = el('span', 'comment-count');
-      count.title = model.commentCount + (model.commentCount === 1 ? ' comment' : ' comments');
+      if (model.commentCountTitle) count.title = model.commentCountTitle;
       count.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true">' + ICONS.comment + '</svg>';
       count.appendChild(document.createTextNode(String(model.commentCount)));
       meta.appendChild(count);
@@ -850,8 +891,8 @@ export function buildPreviewOverlayHtml(): string {
       const diff = el('span', 'diff-stats');
       if (typeof model.additions === 'number') diff.appendChild(el('span', 'diff-add', '+' + model.additions));
       if (typeof model.deletions === 'number') diff.appendChild(el('span', 'diff-del', '-' + model.deletions));
-      if (typeof model.changedFiles === 'number') {
-        diff.appendChild(el('span', 'diff-files', '· ' + model.changedFiles + (model.changedFiles === 1 ? ' file' : ' files')));
+      if (model.changedFilesLabel) {
+        diff.appendChild(el('span', 'diff-files', model.changedFilesLabel));
       }
       bar.appendChild(diff);
     }
@@ -884,7 +925,7 @@ export function buildPreviewOverlayHtml(): string {
   function renderLatestComment(comment) {
     const box = el('div', 'comment-box');
     const head = el('div', 'comment-header');
-    head.appendChild(el('span', 'comment-author', comment.authorLogin ? 'Latest · ' + comment.authorLogin : 'Latest comment'));
+    head.appendChild(el('span', 'comment-author', comment.heading));
     if (comment.relativeTime) head.appendChild(el('span', 'time', comment.relativeTime));
     box.appendChild(head);
     box.appendChild(el('p', 'comment-body', comment.bodyExcerpt));
@@ -902,6 +943,7 @@ export function buildPreviewOverlayHtml(): string {
   }
 
   window.__renderPreview = (model, cardWidth, padding) => {
+    document.documentElement.lang = model.locale || 'en';
     document.documentElement.dataset.theme = model.theme === 'dark' ? 'dark' : 'light';
     root.style.padding = padding.top + 'px ' + padding.right + 'px ' + padding.bottom + 'px ' + padding.left + 'px';
     card.style.width = cardWidth + 'px';

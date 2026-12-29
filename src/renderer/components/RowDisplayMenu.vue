@@ -6,6 +6,7 @@ import {
   DEFAULT_ROW_DISPLAY_SETTINGS,
   ROW_DISPLAY_OPTIONS,
 } from '../../shared/row-display'
+import { useI18n } from '../composables/useI18n'
 import ToggleSwitch from './ToggleSwitch.vue'
 
 interface Props {
@@ -19,46 +20,29 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 const MENU_ID = 'row-display-menu'
 const MENU_ITEM_SELECTOR = '[role="menuitemcheckbox"], [role="menuitem"]'
 
 // Keep icon classes literally inside src/renderer so UnoCSS emits every icon.
-const ROW_DISPLAY_ITEM_OVERRIDES: Record<RowDisplayField, { icon: string, description?: string }> = {
-  author: {
-    icon: 'i-lucide-user',
-  },
-  authorAssociation: {
-    icon: 'i-lucide-badge-check',
-    description: 'Owner, Member, Collaborator, First-time',
-  },
-  labels: {
-    icon: 'i-lucide-tag',
-  },
-  reactions: {
-    icon: 'i-lucide-smile',
-  },
-  ciStatus: {
-    icon: 'i-lucide-circle-check-big',
-  },
-  reviewStatus: {
-    icon: 'i-lucide-git-pull-request',
-    description: 'Approved, Changes requested',
-  },
-  diffStats: {
-    icon: 'i-lucide-file-diff',
-  },
-  comments: {
-    icon: 'i-lucide-message-square',
-  },
+const ROW_DISPLAY_ICONS: Record<RowDisplayField, string> = {
+  author: 'i-lucide-user',
+  authorAssociation: 'i-lucide-badge-check',
+  labels: 'i-lucide-tag',
+  reactions: 'i-lucide-smile',
+  ciStatus: 'i-lucide-circle-check-big',
+  reviewStatus: 'i-lucide-git-pull-request',
+  diffStats: 'i-lucide-file-diff',
+  comments: 'i-lucide-message-square',
 }
 
-const displayOptions = ROW_DISPLAY_OPTIONS.map(option => ({
+const displayOptions = computed(() => ROW_DISPLAY_OPTIONS.map(option => ({
   key: option.key,
-  label: option.label,
-  description: ROW_DISPLAY_ITEM_OVERRIDES[option.key].description ?? option.description,
-  icon: ROW_DISPLAY_ITEM_OVERRIDES[option.key].icon,
-}))
+  label: t(`rowDisplay.${option.key}.label`),
+  description: t(`rowDisplay.${option.key}.description`),
+  icon: ROW_DISPLAY_ICONS[option.key],
+})))
 
 const rootRef = useTemplateRef<HTMLDivElement>('rootRef')
 const triggerRef = useTemplateRef<HTMLButtonElement>('triggerRef')
@@ -69,8 +53,8 @@ const enabledCount = computed(() => countEnabledRowDisplayFields(props.rowDispla
 
 const triggerLabel = computed(() => {
   return enabledCount.value > 0
-    ? `Row display options (${enabledCount.value} enabled)`
-    : 'Row display options'
+    ? t('rowDisplay.triggerLabelCount', { count: enabledCount.value })
+    : t('rowDisplay.triggerLabel')
 })
 
 function getMenuItems(): HTMLButtonElement[] {
@@ -243,13 +227,13 @@ onBeforeUnmount(() => {
       :id="MENU_ID"
       ref="menuRef"
       role="menu"
-      aria-label="Row display options"
+      :aria-label="t('rowDisplay.triggerLabel')"
       class="mt-1.5 border border-neutral-200/90 rounded-xl bg-white max-w-[calc(100cqi-3rem)] w-[276px] ring-1 ring-black/5 shadow-black/10 shadow-xl right-0 top-full absolute z-30 overflow-hidden dark:border-neutral-700/70 dark:bg-neutral-900 dark:ring-white/6 dark:shadow-black/45"
       @keydown="onMenuKeyDown"
     >
       <div class="px-3 py-2 border-b border-neutral-200/80 bg-neutral-50/70 flex gap-2 items-center justify-between dark:border-neutral-700/70 dark:bg-neutral-950/60">
         <span class="text-[11px] text-neutral-700 tracking-tight font-semibold dark:text-neutral-200">
-          Row display
+          {{ t('rowDisplay.title') }}
         </span>
         <button
           v-if="enabledCount > 0"
@@ -259,7 +243,7 @@ onBeforeUnmount(() => {
           @click="resetAll"
         >
           <span class="i-lucide-rotate-ccw text-[10px]" aria-hidden="true" />
-          Reset
+          {{ t('rowDisplay.reset') }}
         </button>
       </div>
 

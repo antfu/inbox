@@ -340,6 +340,40 @@ describe('createApplicationMenuTemplate', () => {
     expect(submenu.find(item => item.label === 'Toggle Developer Tools')?.accelerator).toBe('Control+Shift+I')
     expect(submenu.find(item => item.label === 'Toggle GitHub Pane Developer Tools')?.accelerator).toBe('Control+Alt+Shift+I')
   })
+
+  it('localizes native application menus and standard roles for Chinese locales', () => {
+    const zhCn = createApplicationMenuTemplate(
+      {
+        openSettings: vi.fn(),
+        toggleMainDevTools: vi.fn(),
+        toggleBrowserDevTools: vi.fn(),
+        checkForUpdates: vi.fn(),
+      },
+      'darwin',
+      'Inbox',
+      'zh-CN',
+    )
+    const appSubmenu = zhCn[0]!.submenu as MenuItemConstructorOptions[]
+    expect(appSubmenu.find(item => item.role === 'about')?.label).toBe('关于 Inbox')
+    expect(appSubmenu.some(item => item.label === '设置…')).toBe(true)
+    expect(appSubmenu.some(item => item.label === '检查更新…')).toBe(true)
+    expect(zhCn.some(item => item.label === '编辑')).toBe(true)
+    expect(zhCn.some(item => item.label === '视图')).toBe(true)
+
+    const zhTw = createApplicationMenuTemplate(
+      {
+        openSettings: vi.fn(),
+        toggleMainDevTools: vi.fn(),
+        toggleBrowserDevTools: vi.fn(),
+        checkForUpdates: vi.fn(),
+      },
+      'linux',
+      'Inbox',
+      'zh-TW',
+    )
+    expect(zhTw[0]?.label).toBe('檔案')
+    expect(zhTw.find(item => item.role === 'help')?.label).toBe('輔助說明')
+  })
 })
 
 describe('createContextMenuTemplate', () => {

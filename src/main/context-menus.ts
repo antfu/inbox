@@ -1,8 +1,9 @@
 // @env node
 import type { MenuItemConstructorOptions } from 'electron'
-import type { NotificationContextMenuPayload, PinPriority, RepoContextMenuPayload } from '../shared/types'
+import type { NotificationContextMenuPayload, PinPriority, RepoContextMenuPayload, ResolvedLocale } from '../shared/types'
 import { splitRepoFullName } from '../shared/filter'
-import { normalizePinPriority, PIN_PRIORITY_OPTIONS } from '../shared/pin'
+import { createTranslator } from '../shared/i18n'
+import { getPinPriorityLabel, normalizePinPriority, PIN_PRIORITY_OPTIONS } from '../shared/pin'
 
 export interface ItemContextMenuActions {
   markDone: (id: string) => void
@@ -38,15 +39,19 @@ export function resolveRepoWebUrl(repoFullName: string): string | null {
 export function createItemContextMenuTemplate(
   input: NotificationContextMenuPayload,
   actions: ItemContextMenuActions,
+  locale: ResolvedLocale = 'en',
 ): MenuItemConstructorOptions[] {
+  const t = createTranslator(locale)
   const hasValidUrl = isHttpUrl(input.url)
   const items: MenuItemConstructorOptions[] = [
     {
-      label: 'Mark as Done',
+      label: t('menu.markAsDone'),
       click: () => actions.markDone(input.id),
     },
     {
-      label: input.pinned ? 'Unpin' : 'Pin',
+      label: input.pinned
+        ? t('menu.unpin')
+        : t('menu.pin'),
       click: () => actions.togglePin(input.id),
     },
   ]
@@ -55,9 +60,9 @@ export function createItemContextMenuTemplate(
     const currentPriority = normalizePinPriority(input.pinPriority)
     const setPinPriority = actions.setPinPriority
     items.push({
-      label: 'Set Priority',
+      label: t('menu.setPriority'),
       submenu: PIN_PRIORITY_OPTIONS.map(option => ({
-        label: option.label,
+        label: getPinPriorityLabel(option.id, locale),
         type: 'radio' as const,
         checked: currentPriority === option.id,
         click: () => setPinPriority(input.id, option.id),
@@ -68,19 +73,21 @@ export function createItemContextMenuTemplate(
   if (input.pinned && actions.editPinNote) {
     const editPinNote = actions.editPinNote
     items.push({
-      label: input.pinNote ? 'Edit Note…' : 'Add Note…',
+      label: input.pinNote
+        ? t('menu.editNote')
+        : t('menu.addNote'),
       click: () => editPinNote(input.id),
     })
   }
 
   items.push(
     {
-      label: 'Unsubscribe & Mute Thread…',
+      label: t('menu.unsubscribeAndMuteThread'),
       click: () => actions.unsubscribe(input.id),
     },
     { type: 'separator' },
     {
-      label: 'Open in Default Browser',
+      label: t('menu.openInDefaultBrowser'),
       enabled: hasValidUrl,
       click: () => {
         if (hasValidUrl)
@@ -88,7 +95,7 @@ export function createItemContextMenuTemplate(
       },
     },
     {
-      label: 'Copy URL',
+      label: t('menu.copyUrl'),
       enabled: hasValidUrl,
       click: () => {
         if (hasValidUrl)
@@ -102,7 +109,7 @@ export function createItemContextMenuTemplate(
     items.push(
       { type: 'separator' },
       {
-        label: 'Inspect Element',
+        label: t('menu.inspectElement'),
         click: () => inspectElement(input.x, input.y),
       },
     )
@@ -114,14 +121,16 @@ export function createItemContextMenuTemplate(
 export function createRepoContextMenuTemplate(
   input: RepoContextMenuPayload,
   actions: RepoContextMenuActions,
+  locale: ResolvedLocale = 'en',
 ): MenuItemConstructorOptions[] {
+  const t = createTranslator(locale)
   const repoUrl = resolveRepoWebUrl(input.repoFullName)
   const hasValidUrl = repoUrl !== null
   const count = Math.max(0, Math.floor(input.itemCount))
 
   const items: MenuItemConstructorOptions[] = [
     {
-      label: 'Open Repository',
+      label: t('menu.openRepository'),
       enabled: hasValidUrl,
       click: () => {
         if (hasValidUrl)
@@ -129,7 +138,7 @@ export function createRepoContextMenuTemplate(
       },
     },
     {
-      label: 'Open on GitHub.com',
+      label: t('menu.openOnGitHub'),
       enabled: hasValidUrl,
       click: () => {
         if (repoUrl)
@@ -137,7 +146,7 @@ export function createRepoContextMenuTemplate(
       },
     },
     {
-      label: 'Copy Repository URL',
+      label: t('menu.copyRepositoryUrl'),
       enabled: hasValidUrl,
       click: () => {
         if (repoUrl)
@@ -146,7 +155,7 @@ export function createRepoContextMenuTemplate(
     },
     { type: 'separator' },
     {
-      label: `Mark All as Done (${count})`,
+      label: t('menu.markAllAsDone', { count }),
       enabled: count > 0,
       click: () => {
         if (count > 0)
@@ -154,7 +163,7 @@ export function createRepoContextMenuTemplate(
       },
     },
     {
-      label: 'Unsubscribe from Repository…',
+      label: t('menu.unsubscribeFromRepository'),
       enabled: hasValidUrl,
       click: () => {
         if (hasValidUrl)
@@ -168,7 +177,7 @@ export function createRepoContextMenuTemplate(
     items.push(
       { type: 'separator' },
       {
-        label: 'Inspect Element',
+        label: t('menu.inspectElement'),
         click: () => inspectElement(input.x, input.y),
       },
     )

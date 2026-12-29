@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AuthStatus } from '../../shared/types'
+import { useI18n } from '../composables/useI18n'
 
 interface Props {
   authStatus: AuthStatus
@@ -12,6 +13,7 @@ interface Emits {
 
 defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -24,10 +26,10 @@ const emit = defineEmits<Emits>()
       <span class="i-lucide-key-round text-sm mt-0.5 shrink-0" aria-hidden="true" />
       <div class="flex-1 min-w-0">
         <p class="font-medium m-0">
-          GitHub classic token required
+          {{ t('auth.bannerTitle') }}
         </p>
         <p class="text-[11px] mt-0.5">
-          {{ authStatus.error || 'Connect with gh CLI or paste a classic token (ghp_) with notifications scope.' }}
+          {{ authStatus.error || t('auth.bannerFallback') }}
         </p>
         <div class="mt-2 flex gap-2 items-center">
           <button
@@ -35,14 +37,14 @@ const emit = defineEmits<Emits>()
             class="text-[11px] text-amber-900 font-medium px-2 py-0.75 border border-amber-600/30 rounded bg-amber-500/20 cursor-pointer dark:text-amber-100 focus-visible:outline-none hover:bg-amber-500/30 focus-visible:ring-2 focus-visible:ring-sky-500/70"
             @click="emit('openSettings')"
           >
-            Configure Token
+            {{ t('auth.configureToken') }}
           </button>
           <button
             type="button"
             class="text-[11px] text-amber-800 px-2 py-0.75 border border-transparent rounded bg-transparent cursor-pointer dark:text-amber-200 focus-visible:outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500/70"
             @click="emit('retry')"
           >
-            Re-check gh CLI
+            {{ t('auth.recheckGhCli') }}
           </button>
         </div>
       </div>

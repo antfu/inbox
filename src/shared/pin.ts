@@ -1,4 +1,5 @@
-import type { NotificationItem, PinMeta, PinPriority } from './types'
+import type { NotificationItem, PinMeta, PinPriority, ResolvedLocale } from './types'
+import { createTranslator } from './i18n'
 
 export const PIN_PRIORITY_OPTIONS: ReadonlyArray<{ id: PinPriority, label: string }> = [
   { id: 'high', label: 'High' },
@@ -6,6 +7,11 @@ export const PIN_PRIORITY_OPTIONS: ReadonlyArray<{ id: PinPriority, label: strin
   { id: 'low', label: 'Low' },
   { id: 'none', label: 'None' },
 ]
+
+export function getPinPriorityLabel(priority: PinPriority, locale: ResolvedLocale = 'en'): string {
+  const t = createTranslator(locale)
+  return t(`pin.priority.${priority}`)
+}
 
 const PIN_PRIORITY_RANK: Record<PinPriority, number> = {
   high: 3,

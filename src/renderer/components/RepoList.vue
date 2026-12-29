@@ -3,6 +3,7 @@ import type { NotificationCategory, RepoGroup } from '../../shared/types'
 import type { RepoBadgeColumn } from '../utils/categories'
 import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { splitRepoFullName } from '../../shared/filter'
+import { useI18n } from '../composables/useI18n'
 import { BADGE_CATEGORIES } from '../utils/categories'
 import RepoCountBadge from './RepoCountBadge.vue'
 
@@ -19,6 +20,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 const listRef = useTemplateRef<HTMLDivElement>('listRef')
 const failedAvatars = shallowRef<Set<string>>(new Set())
@@ -73,7 +75,7 @@ onMounted(() => {
   <div ref="listRef" class="@container">
     <div class="px-2 py-2.5">
       <h2 class="text-xs text-neutral-600 font-semibold m-0 px-2 pb-1.5 dark:text-neutral-400">
-        Repositories
+        {{ t('list.repositories') }}
       </h2>
 
       <div class="space-y-0.5">
