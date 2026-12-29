@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { NotificationCategory, RepoGroup } from '../../shared/types'
-import type { RepoBadgeColumn } from '../utils/categories'
+import type { NotificationCategory, RepoGroup, SubjectTypeFilter } from '../../shared/types'
+import type { NotificationCategoryMeta, RepoBadgeColumn } from '../utils/categories'
 import { computed } from 'vue'
 import { BADGE_CATEGORIES, NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORIES_BY_ID } from '../utils/categories'
 
@@ -8,6 +8,11 @@ interface Props {
   group: RepoGroup
   highlighted?: boolean
   columns?: readonly RepoBadgeColumn[]
+  activeCategory?: SubjectTypeFilter
+}
+
+interface Emits {
+  (e: 'selectCategory', category: NotificationCategory): void
 }
 
 interface BadgeSlot {
@@ -16,10 +21,12 @@ interface BadgeSlot {
   icon: string
   iconClass: string
   groupHoverIconClass: string
+  tooltip: string
   widthClass?: string
 }
 
 const props = defineProps<Props>()
+const emit = defineEmits<Emits>()
 
 function formatCount(count: number, singular: string, plural: string): string {
   return count === 1
@@ -29,12 +36,66 @@ function formatCount(count: number, singular: string, plural: string): string {
 
 function getSlotWidthClass(maxCount: number): string {
   if (maxCount >= 1000)
-    return 'w-[36px]'
+    return 'w-[44px]'
   if (maxCount >= 100)
-    return 'w-[30px]'
+    return 'w-[38px]'
   if (maxCount >= 10)
-    return 'w-[24px]'
-  return 'w-[18px]'
+    return 'w-[32px]'
+  return 'w-[26px]'
+}
+
+function buildSlotTooltip(category: NotificationCategoryMeta, count: number): string {
+  const countLabel = formatCount(count, category.singular, category.plural)
+  if (props.activeCategory === undefined)
+    return `Open ${props.group.repoFullName} · ${countLabel}`
+  if (props.activeCategory === category.id)
+    return `${countLabel} · Click to clear filter`
+  return `Show only ${countLabel}`
+}
+
+function createSlot(category: NotificationCategoryMeta, count: number, widthClass?: string): BadgeSlot {
+  return {
+    id: category.id,
+    count,
+    icon: category.icon,
+    iconClass: category.iconClass,
+    groupHoverIconClass: category.groupHoverIconClass,
+    tooltip: count > 0
+      ? buildSlotTooltip(category, count)
+      : '',
+    widthClass,
+  }
+}
+
+function getSlotButtonClasses(slot: BadgeSlot): Array<string | undefined> {
+  const isActive = props.activeCategory === slot.id
+  const hasOtherActive = props.activeCategory !== undefined
+    && props.activeCategory !== 'all'
+    && !isActive
+
+  if (isActive) {
+    return [
+      slot.widthClass,
+      slot.iconClass,
+      'bg-white shadow-xs ring-1 ring-neutral-300/80 dark:bg-neutral-800 dark:ring-neutral-700/80',
+    ]
+  }
+
+  if (props.highlighted) {
+    return [
+      slot.widthClass,
+      slot.iconClass,
+      hasOtherActive
+        ? 'bg-transparent opacity-60 hover:bg-neutral-300/55 hover:opacity-100 dark:hover:bg-neutral-700/75'
+        : 'bg-transparent hover:bg-neutral-300/55 dark:hover:bg-neutral-700/75',
+    ]
+  }
+
+  return [
+    slot.widthClass,
+    slot.groupHoverIconClass,
+    'bg-transparent hover:bg-neutral-200/80 dark:hover:bg-neutral-700/70',
+  ]
 }
 
 const totalCount = computed(() => props.group.items.length)
@@ -49,14 +110,7 @@ const slots = computed<BadgeSlot[]>(() => {
       const category = NOTIFICATION_CATEGORIES_BY_ID.get(column.id)
       if (!category)
         continue
-      result.push({
-        id: category.id,
-        count: counts[category.id],
-        icon: category.icon,
-        iconClass: category.iconClass,
-        groupHoverIconClass: category.groupHoverIconClass,
-        widthClass: getSlotWidthClass(column.maxCount),
-      })
+      result.push(createSlot(category, counts[category.id], getSlotWidthClass(column.maxCount)))
     }
     return result
   }
@@ -64,33 +118,31 @@ const slots = computed<BadgeSlot[]>(() => {
   for (let i = 0; i < BADGE_CATEGORIES.length; i++) {
     const category = BADGE_CATEGORIES[i]
     const count = counts[category.id]
-    if (count > 0) {
-      result.push({
-        id: category.id,
-        count,
-        icon: category.icon,
-        iconClass: category.iconClass,
-        groupHoverIconClass: category.groupHoverIconClass,
-      })
-    }
+    if (count > 0)
+      result.push(createSlot(category, count))
   }
   return result
 })
 
+const hasVisibleSlots = computed(() => slots.value.some(slot => slot.count > 0))
+
 const tooltip = computed(() => {
   const counts = props.group.categoryCounts
   const parts: string[] = []
+  let categoryTotal = 0
   for (let i = 0; i < NOTIFICATION_CATEGORIES.length; i++) {
     const category = NOTIFICATION_CATEGORIES[i]
     const count = counts[category.id]
-    if (count > 0)
+    if (count > 0) {
+      categoryTotal += count
       parts.push(formatCount(count, category.singular, category.plural))
+    }
   }
   if (parts.length === 0)
     return '0 notifications'
   if (parts.length === 1)
     return parts[0]
-  return `${parts.join(', ')} (${totalCount.value} total)`
+  return `${parts.join(', ')} (${categoryTotal} total)`
 })
 </script>
 
@@ -100,35 +152,50 @@ const tooltip = computed(() => {
     :class="highlighted
       ? 'text-neutral-900 dark:text-neutral-100'
       : 'text-neutral-500 group-hover:text-neutral-800 dark:text-neutral-400 dark:group-hover:text-neutral-100'"
-    :title="tooltip"
-    :aria-label="tooltip"
   >
-    <template v-if="totalCount > 0 && slots.length > 0">
-      <span class="gap-2 hidden items-center @[340px]:inline-flex">
-        <span
-          v-for="slot in slots"
-          :key="slot.id"
-          class="inline-flex shrink-0 gap-[2px] whitespace-nowrap transition-colors items-center"
-          :class="[
-            slot.widthClass,
-            slot.count > 0 ? (highlighted ? slot.iconClass : slot.groupHoverIconClass) : undefined,
-          ]"
-          :aria-hidden="slot.count === 0 ? 'true' : undefined"
-        >
-          <template v-if="slot.count > 0">
+    <template v-if="hasVisibleSlots">
+      <span
+        class="hidden items-center @[340px]:inline-flex"
+        :class="columns ? 'gap-0.5' : 'gap-1'"
+      >
+        <template v-for="slot in slots" :key="slot.id">
+          <button
+            v-if="slot.count > 0"
+            type="button"
+            class="px-1 py-0.75 border-0 rounded inline-flex shrink-0 gap-[2px] cursor-pointer whitespace-nowrap transition-colors items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
+            :class="getSlotButtonClasses(slot)"
+            :title="slot.tooltip"
+            :aria-label="slot.tooltip"
+            :aria-pressed="activeCategory !== undefined ? activeCategory === slot.id : undefined"
+            @click.stop="emit('selectCategory', slot.id)"
+          >
             <span
               class="shrink-0 h-[10px] w-[10px]"
               :class="slot.icon"
               aria-hidden="true"
             />
             <span>{{ slot.count }}</span>
-          </template>
-        </span>
+          </button>
+          <span
+            v-else
+            aria-hidden="true"
+            class="inline-flex shrink-0"
+            :class="slot.widthClass"
+          />
+        </template>
       </span>
-      <span class="@[340px]:hidden">
+      <span
+        class="@[340px]:hidden"
+        :title="tooltip"
+        :aria-label="tooltip"
+      >
         {{ totalCount }}
       </span>
     </template>
-    <span v-else>{{ totalCount }}</span>
+    <span
+      v-else
+      :title="tooltip"
+      :aria-label="tooltip"
+    >{{ totalCount }}</span>
   </span>
 </template>

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
-import type { AppSettings, NotificationItem, RepoGroup } from '../../shared/types'
+import type {
+  AppSettings,
+  NotificationCategory,
+  NotificationItem,
+  RepoGroup,
+  SubjectTypeFilter,
+} from '../../shared/types'
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue'
 import { GRAPHQL_BATCH_SIZE } from '../../shared/constants'
 import { splitRepoFullName } from '../../shared/filter'
@@ -17,6 +23,7 @@ interface Props {
   activeRepoGroup: RepoGroup | null
   highlightedRepo: string | null
   selectedId: string | null
+  subjectType: SubjectTypeFilter
   settings: AppSettings
   resolvedTheme: 'light' | 'dark'
   grouped: boolean
@@ -26,7 +33,8 @@ interface Props {
 
 interface Emits {
   (e: 'select', item: NotificationItem): void
-  (e: 'openRepo', repoFullName: string): void
+  (e: 'openRepo', repoFullName: string, category?: NotificationCategory): void
+  (e: 'toggleCategory', category: NotificationCategory): void
   (e: 'openRepoHomepage', repoFullName: string): void
   (e: 'closeRepo'): void
   (e: 'markDone', id: string): void
@@ -247,7 +255,12 @@ onBeforeUnmount(() => {
               </span>
             </button>
 
-            <RepoCountBadge :group="activeRepoGroup" highlighted />
+            <RepoCountBadge
+              :group="activeRepoGroup"
+              highlighted
+              :active-category="subjectType"
+              @select-category="emit('toggleCategory', $event)"
+            />
           </div>
         </div>
 
@@ -340,6 +353,7 @@ onBeforeUnmount(() => {
         :groups="repoGroups"
         :highlighted-repo="highlightedRepo"
         @select="emit('openRepo', $event)"
+        @select-category="(repo, category) => emit('openRepo', repo, category)"
         @contextmenu="(group, event) => emit('repoContextMenu', group, event)"
       />
     </div>

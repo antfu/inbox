@@ -3,9 +3,11 @@ import type {
   AppSettings,
   AuthStatus,
   BrowserPaneState,
+  CategoryCounts,
   CustomRule,
   DismissedEntry,
   FilterTab,
+  NotificationCategory,
   NotificationItem,
   RefinedGitHubExtensionState,
   RepoGroup,
@@ -19,7 +21,6 @@ import { DEFAULT_SETTINGS, GRAPHQL_BATCH_SIZE } from '../../shared/constants'
 import {
   countNotificationTabs,
   countSubjectTypes,
-  createEmptyCategoryCounts,
   filterNotifications,
   filterNotificationsByRepo,
   groupNotificationsByRepo,
@@ -45,6 +46,16 @@ function detectMacPlatform(): boolean {
   if (typeof navigator === 'undefined')
     return false
   return /mac/i.test(navigator.platform || navigator.userAgent)
+}
+
+function extractCategoryCounts(items: readonly NotificationItem[]): CategoryCounts {
+  const counts = countSubjectTypes(items)
+  return {
+    prs: counts.prs,
+    issues: counts.issues,
+    security: counts.security,
+    others: counts.others,
+  }
 }
 
 export function useNotifications() {
@@ -230,6 +241,14 @@ export function useNotifications() {
     return filterNotificationsByRepo(tabOnlyItems.value, selectedRepo.value)
   })
 
+  const selectedRepoSearchItems = computed<NotificationItem[]>(() => {
+    if (selectedRepoItems.value.length === 0)
+      return []
+    if (!searchQuery.value.trim())
+      return selectedRepoItems.value
+    return filterNotifications(selectedRepoItems.value, 'inbox', searchQuery.value)
+  })
+
   const repoGroups = computed<RepoGroup[]>(() => {
     if (activeTab.value !== 'repos')
       return []
@@ -240,8 +259,14 @@ export function useNotifications() {
     if (activeTab.value !== 'repos' || !selectedRepo.value)
       return null
     const existing = repoGroups.value.find(group => group.repoFullName === selectedRepo.value)
-    if (existing)
+    if (existing && subjectType.value === 'all')
       return existing
+    if (existing) {
+      return {
+        ...existing,
+        categoryCounts: extractCategoryCounts(selectedRepoSearchItems.value),
+      }
+    }
     const fallbackItem = selectedRepoItems.value[0]
     if (!fallbackItem)
       return null
@@ -252,7 +277,7 @@ export function useNotifications() {
       repoOwnerAvatarUrl: resolveRepoAvatarUrl(fallbackItem.repoOwner, fallbackItem.repoOwnerAvatarUrl),
       items: [],
       unreadCount: 0,
-      categoryCounts: createEmptyCategoryCounts(),
+      categoryCounts: extractCategoryCounts(selectedRepoSearchItems.value),
     }
   })
 
@@ -426,7 +451,7 @@ export function useNotifications() {
     focusedRepo.value = repoFullName
   }
 
-  function openRepo(repoFullName: string): void {
+  function openRepo(repoFullName: string, category?: NotificationCategory): void {
     if (selectedNotification.value && selectedNotification.value.repoFullName !== repoFullName)
       triggerRefreshItem(leaveTracker.leaveCurrent())
     focusedRepo.value = repoFullName
@@ -436,10 +461,18 @@ export function useNotifications() {
         visibleRepoIds.add(item.id)
     }
     setProtectedItemIds(visibleRepoIds)
+    if (category)
+      subjectType.value = category
     selectedRepo.value = repoFullName
     const pendingIds = collectPendingOptimisticIdsForRepo(repoFullName)
     if (pendingIds.length > 0)
       enrichVisibleItems(pendingIds)
+  }
+
+  function toggleSubjectType(category: NotificationCategory): void {
+    subjectType.value = subjectType.value === category
+      ? 'all'
+      : category
   }
 
   function closeRepo(): void {
@@ -809,6 +842,7 @@ export function useNotifications() {
     selectTab,
     focusRepo,
     openRepo,
+    toggleSubjectType,
     openRepoHomepage,
     closeRepo,
     closeBrowserPage,

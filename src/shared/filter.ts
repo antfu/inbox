@@ -44,7 +44,7 @@ type CategoryClassifiable = Pick<NotificationItem, 'subjectKind'> & {
   reason?: NotificationReason
 }
 
-export function createEmptyCategoryCounts(): CategoryCounts {
+function createEmptyCategoryCounts(): CategoryCounts {
   return {
     prs: 0,
     issues: 0,
