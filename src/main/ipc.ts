@@ -135,7 +135,7 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.markManyDone, async (_event, ids: string[]) => {
-    await syncService.markManyDone(ids)
+    return syncService.markManyDone(ids)
   })
 
   ipcMain.handle(IPC_CHANNELS.unsubscribe, async (_event, id: string) => {

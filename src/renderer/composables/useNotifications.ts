@@ -3,6 +3,7 @@ import type {
   AppSettings,
   AuthStatus,
   BrowserPaneState,
+  BulkActionResult,
   CategoryCounts,
   CustomRule,
   DefaultAppState,
@@ -32,6 +33,26 @@ import { canMarkSelectedItemDone, LeaveRefetchTracker } from '../../shared/leave
 import { applyOptimisticRules } from '../../shared/optimistic-rules'
 import { getRowDisplaySignature } from '../../shared/row-display'
 import { createInitialUpdateState } from '../../shared/update'
+
+export interface ActionToast {
+  id: number
+  kind: 'info' | 'warning'
+  message: string
+  action?: {
+    label: string
+    type: 'view-dismissed' | 'retry-mark-done'
+  }
+  failedIds?: string[]
+  retrying?: boolean
+}
+
+const ACTION_TOAST_AUTO_DISMISS_MS = 5_000
+
+function formatNotificationCount(count: number): string {
+  return count === 1
+    ? '1 notification'
+    : `${count} notifications`
+}
 
 const EMPTY_BROWSER_STATE: BrowserPaneState = {
   url: '',
@@ -101,10 +122,61 @@ export function useNotifications() {
   const focusedRepo = shallowRef<string | null>(null)
   const sidebarWidth = shallowRef(360)
   const ready = shallowRef(false)
+  const actionToast = shallowRef<ActionToast | null>(null)
   const leaveTracker = new LeaveRefetchTracker()
   const advancingIds = new Set<string>()
   const recentEnrichRequests = new Map<string, number>()
   const LAZY_ENRICH_CLIENT_COOLDOWN_MS = 30_000
+  let nextActionToastId = 0
+  let actionToastTimer: ReturnType<typeof setTimeout> | null = null
+  let disposed = false
+
+  function clearActionToastTimer(): void {
+    if (actionToastTimer !== null) {
+      clearTimeout(actionToastTimer)
+      actionToastTimer = null
+    }
+  }
+
+  function dismissActionToast(): void {
+    clearActionToastTimer()
+    actionToast.value = null
+  }
+
+  function showActionToast(toast: Omit<ActionToast, 'id'>, autoDismissMs?: number): void {
+    clearActionToastTimer()
+    const id = ++nextActionToastId
+    actionToast.value = { id, ...toast }
+    if (autoDismissMs && autoDismissMs > 0) {
+      actionToastTimer = setTimeout(() => {
+        if (actionToast.value?.id === id)
+          actionToast.value = null
+        actionToastTimer = null
+      }, autoDismissMs)
+    }
+  }
+
+  function showBulkMarkDoneToast(result: BulkActionResult): void {
+    const failedCount = result.failedIds.length
+    if (failedCount > 0) {
+      const message = result.confirmed > 0
+        ? `Marked ${result.confirmed} done, ${failedCount} failed`
+        : `Failed to mark ${formatNotificationCount(failedCount)} as done`
+      showActionToast({
+        kind: 'warning',
+        message,
+        action: { label: 'Retry', type: 'retry-mark-done' },
+        failedIds: [...result.failedIds],
+      })
+      return
+    }
+    if (result.confirmed > 0) {
+      showActionToast({
+        kind: 'info',
+        message: `Marked ${formatNotificationCount(result.confirmed)} as done`,
+      }, ACTION_TOAST_AUTO_DISMISS_MS)
+    }
+  }
 
   function triggerRefreshItem(id: string | null): void {
     if (id)
@@ -635,11 +707,52 @@ export function useNotifications() {
     const clearingSelected = selectedId.value !== null && idSet.has(selectedId.value)
     rawNotifications.value = rawNotifications.value.filter(n => !idSet.has(n.id))
     clearSelectedRepoIfEmpty(repoFullName)
-    await window.api.markManyDone(ids)
 
-    if (clearingSelected) {
-      selectedId.value = null
+    let result: BulkActionResult
+    try {
+      result = await window.api.markManyDone(ids)
     }
+    catch {
+      result = { confirmed: 0, failedIds: ids }
+    }
+
+    if (clearingSelected)
+      selectedId.value = null
+    if (!disposed)
+      showBulkMarkDoneToast(result)
+  }
+
+  async function retryMarkDone(failedIds: string[]): Promise<void> {
+    if (failedIds.length === 0)
+      return
+    const current = actionToast.value
+    if (!current || current.retrying)
+      return
+    actionToast.value = { ...current, retrying: true }
+
+    let result: BulkActionResult
+    try {
+      result = await window.api.markManyDone(failedIds)
+    }
+    catch {
+      result = { confirmed: 0, failedIds }
+    }
+
+    if (!disposed)
+      showBulkMarkDoneToast(result)
+  }
+
+  function runActionToastAction(): void {
+    const current = actionToast.value
+    if (!current?.action)
+      return
+    if (current.action.type === 'view-dismissed') {
+      selectTab('dismissed')
+      dismissActionToast()
+      return
+    }
+    if (current.action.type === 'retry-mark-done' && current.failedIds?.length)
+      void retryMarkDone(current.failedIds)
   }
 
   async function unsubscribe(id: string, advance = true): Promise<void> {
@@ -767,7 +880,6 @@ export function useNotifications() {
   }
 
   const unsubscribers: Array<() => void> = []
-  let disposed = false
 
   onMounted(async () => {
     void window.api.setProtectedNotificationIds([]).catch(() => {})
@@ -783,8 +895,19 @@ export function useNotifications() {
         dismissed.value = entries
       }),
       window.api.onSyncStatus((status) => {
+        const wasActive = syncStatus.value.syncing || syncStatus.value.enriching
+        const isActive = status.syncing || status.enriching
         live.add('syncStatus')
         syncStatus.value = status
+        if (wasActive && !isActive && status.dismissedLastSync > 0) {
+          showActionToast({
+            kind: 'info',
+            message: `Auto-dismissed ${formatNotificationCount(status.dismissedLastSync)}`,
+            action: activeTab.value !== 'dismissed'
+              ? { label: 'View', type: 'view-dismissed' }
+              : undefined,
+          }, ACTION_TOAST_AUTO_DISMISS_MS)
+        }
       }),
       window.api.onUpdateStateChanged((state) => {
         live.add('updateState')
@@ -871,6 +994,7 @@ export function useNotifications() {
 
   onBeforeUnmount(() => {
     disposed = true
+    clearActionToastTimer()
     protectedItemIds.value = new Set()
     void window.api.setProtectedNotificationIds([]).catch(() => {})
     for (const off of unsubscribers)
@@ -879,6 +1003,7 @@ export function useNotifications() {
 
   return {
     ready,
+    actionToast,
     notifications,
     dismissed,
     settings,
@@ -939,5 +1064,7 @@ export function useNotifications() {
     refreshDefaultAppState,
     registerAsDefaultGitHubApp,
     restoreFallbackBrowser,
+    dismissActionToast,
+    runActionToastAction,
   }
 }
