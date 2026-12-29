@@ -1,9 +1,11 @@
 import type {
   BrowserPaneState,
+  BulkActionResult,
   DismissedEntry,
   InitialStatePayload,
   NotificationItem,
   OpenNotificationsIn,
+  SyncStatus,
 } from '../../shared/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRenderer, defineComponent, h } from 'vue'
@@ -69,6 +71,7 @@ async function mountNotifications(options: {
 }) {
   let shortcutMarkDoneHandler: (() => void) | null = null
   let externalGitHubUrlOpenedHandler: ((url: string) => void) | null = null
+  let syncStatusHandler: ((status: SyncStatus) => void) | null = null
 
   const api = {
     getInitialState: vi.fn<() => Promise<InitialStatePayload>>().mockResolvedValue({
@@ -99,12 +102,21 @@ async function mountNotifications(options: {
     openExternalUrl: vi.fn().mockResolvedValue(undefined),
     markRead: vi.fn().mockResolvedValue(undefined),
     markDone: vi.fn().mockResolvedValue(undefined),
+    markManyDone: vi.fn<(ids: string[]) => Promise<BulkActionResult>>().mockImplementation(async ids => ({
+      confirmed: ids.length,
+      failedIds: [],
+    })),
     unsubscribe: vi.fn().mockResolvedValue(undefined),
     refreshItem: vi.fn().mockResolvedValue(undefined),
     setProtectedNotificationIds: vi.fn().mockResolvedValue(undefined),
     onNotificationsUpdated: vi.fn(() => () => {}),
     onDismissedUpdated: vi.fn(() => () => {}),
-    onSyncStatus: vi.fn(() => () => {}),
+    onSyncStatus: vi.fn((cb: (status: SyncStatus) => void) => {
+      syncStatusHandler = cb
+      return () => {
+        syncStatusHandler = null
+      }
+    }),
     onUpdateStateChanged: vi.fn(() => () => {}),
     onRefinedGitHubExtensionState: vi.fn(() => () => {}),
     onBrowserState: vi.fn(() => () => {}),
@@ -154,6 +166,7 @@ async function mountNotifications(options: {
     api,
     triggerShortcutMarkDone: () => shortcutMarkDoneHandler?.(),
     triggerExternalGitHubUrlOpened: (url: string) => externalGitHubUrlOpenedHandler?.(url),
+    emitSyncStatus: (status: SyncStatus) => syncStatusHandler?.(status),
   }
 }
 
@@ -349,6 +362,114 @@ describe('useNotifications repository category badge filtering', () => {
       issues: 0,
       security: 0,
       others: 0,
+    })
+  })
+})
+
+describe('useNotifications action feedback toasts', () => {
+  it('shows a transient toast after auto-dismissal completes without re-triggering on repeated idle status updates', async () => {
+    const { state, emitSyncStatus } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications: [],
+    })
+
+    vi.useFakeTimers()
+    try {
+      // Repeated idle status update with dismissedLastSync > 0 must NOT trigger spuriously
+      emitSyncStatus({
+        syncing: false,
+        enriching: false,
+        progressPages: 0,
+        progressCount: 0,
+        dismissedLastSync: 4,
+      })
+      expect(state.actionToast.value).toBeNull()
+
+      // Active -> idle transition with dismissedLastSync > 0 triggers once with View action
+      emitSyncStatus({
+        syncing: true,
+        enriching: false,
+        progressPages: 1,
+        progressCount: 50,
+        dismissedLastSync: 2,
+      })
+      expect(state.actionToast.value).toBeNull()
+
+      emitSyncStatus({
+        syncing: false,
+        enriching: false,
+        progressPages: 1,
+        progressCount: 50,
+        dismissedLastSync: 4,
+      })
+      expect(state.actionToast.value?.kind).toBe('info')
+      expect(state.actionToast.value?.message).toBe('Auto-dismissed 4 notifications')
+      expect(state.actionToast.value?.action).toEqual({ label: 'View', type: 'view-dismissed' })
+
+      // Clicking View switches to the dismissed tab and dismisses the toast
+      state.runActionToastAction()
+      expect(state.activeTab.value).toBe('dismissed')
+      expect(state.actionToast.value).toBeNull()
+
+      // Another active -> idle completion auto-hides after the timeout
+      state.selectTab('inbox')
+      emitSyncStatus({
+        syncing: false,
+        enriching: true,
+        progressPages: 0,
+        progressCount: 0,
+        dismissedLastSync: 0,
+      })
+      emitSyncStatus({
+        syncing: false,
+        enriching: false,
+        progressPages: 0,
+        progressCount: 0,
+        dismissedLastSync: 1,
+      })
+      expect(state.actionToast.value?.message).toBe('Auto-dismissed 1 notification')
+
+      vi.advanceTimersByTime(5_000)
+      expect(state.actionToast.value).toBeNull()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows bulk markRepoDone confirmation and supports retrying failedIds on partial failure', async () => {
+    const items = [
+      makeItem('1'),
+      makeItem('2'),
+      makeItem('3'),
+    ]
+    const { state, api } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications: items,
+    })
+
+    // Partial failure keeps a sticky warning toast with Retry
+    api.markManyDone
+      .mockResolvedValueOnce({
+        confirmed: 1,
+        failedIds: ['2', '3'],
+      })
+      .mockResolvedValueOnce({ confirmed: 2, failedIds: [] })
+
+    await state.markRepoDone('antfu/inbox')
+    expect(api.markManyDone).toHaveBeenNthCalledWith(1, ['1', '2', '3'])
+    expect(state.actionToast.value?.kind).toBe('warning')
+    expect(state.actionToast.value?.message).toBe('Marked 1 done, 2 failed')
+    expect(state.actionToast.value?.action).toEqual({ label: 'Retry', type: 'retry-mark-done' })
+    expect(state.actionToast.value?.failedIds).toEqual(['2', '3'])
+
+    // Clicking Retry retries only failedIds and transitions to a transient success toast
+    state.runActionToastAction()
+    await vi.waitFor(() => {
+      expect(api.markManyDone).toHaveBeenNthCalledWith(2, ['2', '3'])
+      expect(state.actionToast.value?.kind).toBe('info')
+      expect(state.actionToast.value?.message).toBe('Marked 2 notifications as done')
+      expect(state.actionToast.value?.action).toBeUndefined()
     })
   })
 })

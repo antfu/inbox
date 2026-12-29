@@ -2,6 +2,7 @@
 import type {
   AppSettings,
   BranchHeadInfo,
+  BulkActionResult,
   CustomRule,
   DismissedEntry,
   EnrichThreadsOptions,
@@ -1737,10 +1738,10 @@ export class SyncService {
     finally {
       const { hitRateLimit, dismissedCount } = this.endSyncSession(pipeline)
       if (this.status.enriching || dismissedCount > 0) {
-        const statusPatch: Partial<SyncStatus> = { enriching: false }
-        if (dismissedCount > 0)
-          statusPatch.dismissedLastSync = dismissedCount
-        this.emitStatus(statusPatch)
+        this.emitStatus({
+          enriching: false,
+          dismissedLastSync: dismissedCount,
+        })
       }
       this.flushPendingCachedAutoDismiss(hitRateLimit)
     }
@@ -1858,7 +1859,8 @@ export class SyncService {
     })
   }
 
-  private async confirmDismissedIdsWithGateway(gateway: GitHubGateway, uniqueIds: string[]): Promise<void> {
+  private async confirmDismissedIdsWithGateway(gateway: GitHubGateway, uniqueIds: string[]): Promise<BulkActionResult> {
+    const confirmedIds = new Set<string>()
     await runPacedMutations({
       items: uniqueIds,
       concurrency: AUTO_DISMISS_CONCURRENCY,
@@ -1872,19 +1874,24 @@ export class SyncService {
             throw error
         }
         this.db.markDismissedNotificationIdConfirmed(id)
+        confirmedIds.add(id)
       },
       onRateLimit: error => this.handleRateLimitError(gateway, error),
       abortOnAnyError: true,
     })
+    return {
+      confirmed: confirmedIds.size,
+      failedIds: uniqueIds.filter(id => !confirmedIds.has(id)),
+    }
   }
 
   async markDone(id: string): Promise<void> {
     await this.markManyDone([id])
   }
 
-  async markManyDone(ids: string[]): Promise<void> {
+  async markManyDone(ids: string[]): Promise<BulkActionResult> {
     if (ids.length === 0)
-      return
+      return { confirmed: 0, failedIds: [] }
     const uniqueIds = Array.from(new Set(ids))
     const idSet = new Set(uniqueIds)
 
@@ -1904,8 +1911,10 @@ export class SyncService {
       this.emitNotifications(this.db.getNotifications())
     }
 
-    if (this.gateway)
-      await this.confirmDismissedIdsWithGateway(this.gateway, uniqueIds)
+    if (!this.gateway)
+      return { confirmed: 0, failedIds: uniqueIds }
+
+    return this.confirmDismissedIdsWithGateway(this.gateway, uniqueIds)
   }
 
   async unsubscribe(id: string): Promise<void> {

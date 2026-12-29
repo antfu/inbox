@@ -4286,4 +4286,68 @@ describe('syncService', () => {
       { includeCiStatus: true },
     )).toBe(true)
   })
+
+  it('reports confirmed and failedIds from markManyDone and supports retrying failedIds', async () => {
+    const db = makeDb()
+    const items = [
+      makeItem({ id: 'b1', subjectNumber: 1, updatedAt: '2026-12-22T10:01:00.000Z' }),
+      makeItem({ id: 'b2', subjectNumber: 2, updatedAt: '2026-12-22T10:02:00.000Z' }),
+      makeItem({ id: 'b3', subjectNumber: 3, updatedAt: '2026-12-22T10:03:00.000Z' }),
+      makeItem({ id: 'b4', subjectNumber: 4, updatedAt: '2026-12-22T10:04:00.000Z' }),
+    ]
+    db.replaceNotifications(items)
+
+    const service = new SyncService(db, {
+      onNotifications: vi.fn(),
+      onDismissed: vi.fn(),
+      onSyncStatus: vi.fn(),
+      onUnreadCount: vi.fn(),
+    }, { mutationPacingMs: 0 })
+
+    // Empty input is a clean no-op
+    expect(await service.markManyDone([])).toEqual({ confirmed: 0, failedIds: [] })
+
+    // Without a gateway, all IDs are reported as failedIds and queued unconfirmed
+    expect(await service.markManyDone(['b1', 'b2'])).toEqual({
+      confirmed: 0,
+      failedIds: ['b1', 'b2'],
+    })
+    expect(db.getDismissedNotificationIds().get('b1')?.apiConfirmed).toBe(false)
+    expect(db.getDismissedNotificationIds().get('b2')?.updatedAt).toBe('2026-12-22T10:02:00.000Z')
+
+    // Re-seed all 4 items and simulate partial failure after b1 (with 404 treated as confirmed on b1)
+    db.replaceNotifications(items)
+    let shouldFail = true
+    const markDone = vi.fn().mockImplementation(async (id: string) => {
+      if (id === 'b1')
+        throw new NotFoundError('Already done', 404, '')
+      if (shouldFail)
+        throw new Error('502 Bad Gateway')
+    })
+    const gateway: GitHubGateway = {
+      getViewer: vi.fn().mockResolvedValue({ login: 'antfu' }),
+      listAllNotifications: vi.fn().mockResolvedValue({ items: [], throttled: false }),
+      enrichThreads: vi.fn().mockResolvedValue(new Map()),
+      markRead: vi.fn().mockResolvedValue(undefined),
+      markDone,
+      unsubscribe: vi.fn().mockResolvedValue(undefined),
+    }
+    service.setGateway(gateway)
+    service.stopPolling()
+
+    const partial = await service.markManyDone(['b1', 'b2', 'b3', 'b4'])
+    expect(partial.confirmed).toBe(1)
+    expect(partial.failedIds).toEqual(['b2', 'b3', 'b4'])
+    expect(db.getDismissedNotificationIds().get('b1')?.apiConfirmed).toBe(true)
+    expect(db.getDismissedNotificationIds().get('b2')?.apiConfirmed).toBe(false)
+    expect(db.getDismissedNotificationIds().get('b4')?.apiConfirmed).toBe(false)
+
+    // Retrying failedIds once GitHub recovers confirms them and preserves original updatedAt
+    shouldFail = false
+    const retried = await service.markManyDone(partial.failedIds)
+    expect(retried).toEqual({ confirmed: 3, failedIds: [] })
+    for (const id of ['b1', 'b2', 'b3', 'b4'])
+      expect(db.getDismissedNotificationIds().get(id)?.apiConfirmed).toBe(true)
+    expect(db.getDismissedNotificationIds().get('b2')?.updatedAt).toBe('2026-12-22T10:02:00.000Z')
+  })
 })

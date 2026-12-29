@@ -3,6 +3,7 @@ import type { NotificationCategory, NotificationItem, RepoGroup } from '../share
 import type { SettingsSection } from './components/SettingsModal.vue'
 import type { UnsubscribeConfirmTarget } from './components/UnsubscribeConfirmModal.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import ActionToast from './components/ActionToast.vue'
 import AuthBanner from './components/AuthBanner.vue'
 import BrowserLoadingView from './components/BrowserLoadingView.vue'
 import BrowserToolbar from './components/BrowserToolbar.vue'
@@ -21,6 +22,7 @@ const MAX_SIDEBAR_RATIO = 0.62
 
 const {
   ready,
+  actionToast,
   notifications,
   settings,
   customRules,
@@ -80,6 +82,8 @@ const {
   refreshDefaultAppState,
   registerAsDefaultGitHubApp,
   restoreFallbackBrowser,
+  dismissActionToast,
+  runActionToastAction,
 } = useNotifications()
 
 const settingsOpen = shallowRef(false)
@@ -433,6 +437,13 @@ onBeforeUnmount(() => {
         @hover-start="onRowHoverStart"
         @hover-end="onRowHoverEnd"
         @hover-cancel="hideHoverPreview"
+      />
+
+      <ActionToast
+        v-if="actionToast"
+        :toast="actionToast"
+        @action="runActionToastAction"
+        @dismiss="dismissActionToast"
       />
 
       <div

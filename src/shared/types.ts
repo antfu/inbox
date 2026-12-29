@@ -308,6 +308,11 @@ export interface SyncStatus {
   dismissedLastSync: number
 }
 
+export interface BulkActionResult {
+  confirmed: number
+  failedIds: string[]
+}
+
 export interface BrowserLoadError {
   url: string
   code: number
@@ -471,7 +476,7 @@ export interface IpcApi {
   hideHoverPreview: () => Promise<void>
   markRead: (id: string) => Promise<void>
   markDone: (id: string) => Promise<void>
-  markManyDone: (ids: string[]) => Promise<void>
+  markManyDone: (ids: string[]) => Promise<BulkActionResult>
   unsubscribe: (id: string) => Promise<void>
   unsubscribeRepo: (repoFullName: string) => Promise<void>
   togglePin: (id: string) => Promise<boolean>
