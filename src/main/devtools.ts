@@ -1,6 +1,8 @@
 // @env node
 import type { ContextMenuParams, Input, MenuItemConstructorOptions } from 'electron'
+import type { ResolvedLocale } from '../shared/types'
 import process from 'node:process'
+import { createTranslator } from '../shared/i18n'
 
 export type DevToolsTarget = 'main' | 'browser'
 
@@ -96,11 +98,13 @@ export function createApplicationMenuTemplate(
   actions: AppMenuActions,
   platform: NodeJS.Platform = process.platform,
   appName = 'Inbox',
+  locale: ResolvedLocale = 'en',
 ): MenuItemConstructorOptions[] {
+  const t = createTranslator(locale)
   const isMac = platform === 'darwin'
   const template: MenuItemConstructorOptions[] = []
   const settingsItem: MenuItemConstructorOptions = {
-    label: 'Settings…',
+    label: t('menu.settings'),
     accelerator: 'CommandOrControl+,',
     click: () => actions.openSettings(),
   }
@@ -109,75 +113,188 @@ export function createApplicationMenuTemplate(
     template.push({
       label: appName,
       submenu: [
-        { role: 'about' },
         {
-          label: 'Check for Updates…',
+          role: 'about',
+          label: t('menu.about', { appName }),
+        },
+        {
+          label: t('menu.checkForUpdates'),
           click: () => actions.checkForUpdates(),
         },
         { type: 'separator' },
         settingsItem,
         { type: 'separator' },
-        { role: 'services' },
+        {
+          role: 'services',
+          label: t('menu.services'),
+        },
         { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
+        {
+          role: 'hide',
+          label: t('menu.hide', { appName }),
+        },
+        {
+          role: 'hideOthers',
+          label: t('menu.hideOthers'),
+        },
+        {
+          role: 'unhide',
+          label: t('menu.showAll'),
+        },
         { type: 'separator' },
-        { role: 'quit' },
+        {
+          role: 'quit',
+          label: t('menu.quit', { appName }),
+        },
       ],
     })
   }
 
   const fileMenu: MenuItemConstructorOptions = isMac
-    ? { role: 'fileMenu' }
+    ? {
+        label: t('menu.file'),
+        submenu: [
+          {
+            role: 'close',
+            label: t('menu.closeWindow'),
+          },
+        ],
+      }
     : {
-        label: 'File',
+        label: t('menu.file'),
         submenu: [
           settingsItem,
           { type: 'separator' },
-          { role: 'quit' },
+          {
+            role: 'quit',
+            label: t('menu.quitGeneric'),
+          },
         ],
       }
 
+  const editMenu: MenuItemConstructorOptions = {
+    label: t('menu.edit'),
+    submenu: [
+      {
+        role: 'undo',
+        label: t('menu.undo'),
+      },
+      {
+        role: 'redo',
+        label: t('menu.redo'),
+      },
+      { type: 'separator' },
+      {
+        role: 'cut',
+        label: t('menu.cut'),
+      },
+      {
+        role: 'copy',
+        label: t('menu.copy'),
+      },
+      {
+        role: 'paste',
+        label: t('menu.paste'),
+      },
+      {
+        role: 'delete',
+        label: t('menu.delete'),
+      },
+      {
+        role: 'selectAll',
+        label: t('menu.selectAll'),
+      },
+    ],
+  }
+
+  const windowMenu: MenuItemConstructorOptions = {
+    label: t('menu.window'),
+    submenu: isMac
+      ? [
+          {
+            role: 'minimize',
+            label: t('menu.minimize'),
+          },
+          {
+            role: 'zoom',
+            label: t('menu.zoom'),
+          },
+          { type: 'separator' },
+          {
+            role: 'close',
+            label: t('menu.close'),
+          },
+        ]
+      : [
+          {
+            role: 'minimize',
+            label: t('menu.minimize'),
+          },
+          {
+            role: 'close',
+            label: t('menu.close'),
+          },
+        ],
+  }
+
   template.push(
     fileMenu,
-    { role: 'editMenu' },
+    editMenu,
     {
-      label: 'View',
+      label: t('menu.view'),
       submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
         {
-          label: 'Toggle Developer Tools',
+          role: 'reload',
+          label: t('menu.reload'),
+        },
+        {
+          role: 'forceReload',
+          label: t('menu.forceReload'),
+        },
+        {
+          label: t('menu.toggleDevTools'),
           accelerator: isMac
             ? 'Alt+Command+I'
             : 'Control+Shift+I',
           click: () => actions.toggleMainDevTools(),
         },
         {
-          label: 'Toggle GitHub Pane Developer Tools',
+          label: t('menu.toggleGitHubDevTools'),
           accelerator: isMac
             ? 'Shift+Alt+Command+I'
             : 'Control+Alt+Shift+I',
           click: () => actions.toggleBrowserDevTools(),
         },
         { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        {
+          role: 'resetZoom',
+          label: t('menu.resetZoom'),
+        },
+        {
+          role: 'zoomIn',
+          label: t('menu.zoomIn'),
+        },
+        {
+          role: 'zoomOut',
+          label: t('menu.zoomOut'),
+        },
         { type: 'separator' },
-        { role: 'togglefullscreen' },
+        {
+          role: 'togglefullscreen',
+          label: t('menu.toggleFullScreen'),
+        },
       ],
     },
-    { role: 'windowMenu' },
+    windowMenu,
   )
 
   if (!isMac) {
     template.push({
       role: 'help',
+      label: t('menu.help'),
       submenu: [
         {
-          label: 'Check for Updates…',
+          label: t('menu.checkForUpdates'),
           click: () => actions.checkForUpdates(),
         },
       ],
@@ -190,22 +307,51 @@ export function createApplicationMenuTemplate(
 export function createContextMenuTemplate(
   params: ContextMenuInput,
   actions: ContextMenuActions,
+  locale: ResolvedLocale = 'en',
 ): MenuItemConstructorOptions[] {
+  const t = createTranslator(locale)
   const items: MenuItemConstructorOptions[] = []
 
   if (params.isEditable) {
     items.push(
-      { role: 'undo', enabled: params.editFlags.canUndo },
-      { role: 'redo', enabled: params.editFlags.canRedo },
+      {
+        role: 'undo',
+        label: t('menu.undo'),
+        enabled: params.editFlags.canUndo,
+      },
+      {
+        role: 'redo',
+        label: t('menu.redo'),
+        enabled: params.editFlags.canRedo,
+      },
       { type: 'separator' },
-      { role: 'cut', enabled: params.editFlags.canCut },
-      { role: 'copy', enabled: params.editFlags.canCopy },
-      { role: 'paste', enabled: params.editFlags.canPaste },
-      { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      {
+        role: 'cut',
+        label: t('menu.cut'),
+        enabled: params.editFlags.canCut,
+      },
+      {
+        role: 'copy',
+        label: t('menu.copy'),
+        enabled: params.editFlags.canCopy,
+      },
+      {
+        role: 'paste',
+        label: t('menu.paste'),
+        enabled: params.editFlags.canPaste,
+      },
+      {
+        role: 'selectAll',
+        label: t('menu.selectAll'),
+        enabled: params.editFlags.canSelectAll,
+      },
     )
   }
   else if (params.selectionText.trim().length > 0) {
-    items.push({ role: 'copy' })
+    items.push({
+      role: 'copy',
+      label: t('menu.copy'),
+    })
   }
 
   if (isHttpUrl(params.linkURL)) {
@@ -213,11 +359,11 @@ export function createContextMenuTemplate(
       items.push({ type: 'separator' })
     items.push(
       {
-        label: 'Copy Link Address',
+        label: t('menu.copyLinkAddress'),
         click: () => actions.copyLink(params.linkURL),
       },
       {
-        label: 'Open Link in Browser',
+        label: t('menu.openLinkInBrowser'),
         click: () => actions.openExternal(params.linkURL),
       },
     )
@@ -227,7 +373,7 @@ export function createContextMenuTemplate(
     items.push({ type: 'separator' })
 
   items.push({
-    label: 'Inspect Element',
+    label: t('menu.inspectElement'),
     click: () => actions.inspectElement(params.x, params.y),
   })
 

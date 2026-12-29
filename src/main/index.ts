@@ -1,8 +1,9 @@
 // @env node
-import type { AuthStatus } from '../shared/types'
+import type { AuthStatus, ResolvedLocale } from '../shared/types'
 import process from 'node:process'
 import { app, BrowserWindow, Menu, session } from 'electron'
 import { APP_TITLE, IPC_CHANNELS } from '../shared/constants'
+import { createTranslator, resolveAppLocale } from '../shared/i18n'
 import { classifyIncomingUrl, extractIncomingUrlFromArgv } from '../shared/url'
 import { loadAppIcon } from './app-icon'
 import { configureAppDataDir, migrateLegacyDatabaseIfNeeded } from './app-paths'
@@ -44,6 +45,47 @@ function sendToRenderer(channel: string, payload?: unknown): void {
   const wc = windowManager?.mainWindow.webContents
   if (wc && !wc.isDestroyed())
     wc.send(channel, payload)
+}
+
+function getSystemLocales(): string[] {
+  const preferred = typeof app.getPreferredSystemLanguages === 'function'
+    ? app.getPreferredSystemLanguages()
+    : []
+  const primary = typeof app.getLocale === 'function'
+    ? app.getLocale()
+    : ''
+  return primary
+    ? [...preferred, primary]
+    : [...preferred]
+}
+
+function getResolvedLocale(): ResolvedLocale {
+  const language = db?.getSettings().language ?? 'system'
+  return resolveAppLocale(language, getSystemLocales())
+}
+
+function rebuildApplicationMenu(locale: ResolvedLocale): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(createApplicationMenuTemplate(
+    {
+      openSettings: () => openSettings(),
+      toggleMainDevTools: () => windowManager?.toggleMainDevTools(),
+      toggleBrowserDevTools: () => windowManager?.toggleBrowserDevTools(),
+      checkForUpdates: () => {
+        openSettings()
+        void updateService?.checkForUpdates({ manual: true })
+      },
+    },
+    process.platform,
+    app.getName(),
+    locale,
+  )))
+}
+
+function syncResolvedLocale(): void {
+  const locale = getResolvedLocale()
+  rebuildApplicationMenu(locale)
+  windowManager?.setLocale(locale)
+  sendToRenderer(IPC_CHANNELS.eventLocaleResolved, locale)
 }
 
 function openSettings(): void {
@@ -143,6 +185,7 @@ function createWindow(
   const manager = new WindowManager(
     layout,
     settings.theme,
+    getResolvedLocale(),
     settings.injectMinimalCss,
     settings.refinedGitHubUserscript,
     {
@@ -181,7 +224,7 @@ async function bootstrap(): Promise<void> {
   }
 
   const database = db
-  const auth = new AuthManager(database)
+  const auth = new AuthManager(database, getResolvedLocale)
 
   if (!defaultAppService) {
     defaultAppService = new DefaultAppService({
@@ -190,6 +233,7 @@ async function bootstrap(): Promise<void> {
         const next = applySettingsPatch(database.getSettings(), { fallbackBrowser: browserId })
         database.saveSettings(next)
       },
+      getLocale: getResolvedLocale,
       onStateChange: state => sendToRenderer(IPC_CHANNELS.eventDefaultAppStateChanged, state),
     })
     defaultAppService.ensureDeepLinkProtocolRegistered()
@@ -217,6 +261,7 @@ async function bootstrap(): Promise<void> {
     updateService = new UpdateService({
       currentVersion: app.getVersion(),
       isPackaged: app.isPackaged,
+      getLocale: getResolvedLocale,
       onStateChange: state => sendToRenderer(IPC_CHANNELS.eventUpdateStateChanged, state),
     })
   }
@@ -229,6 +274,7 @@ async function bootstrap(): Promise<void> {
       createOptionsWindow: extensionId => createRefinedGitHubOptionsWindow(
         extensionId,
         url => void defaultApp.openExternalUrl(url),
+        getResolvedLocale,
       ),
       onStateChange: state => sendToRenderer(IPC_CHANNELS.eventRefinedGitHubExtensionState, state),
     })
@@ -283,11 +329,12 @@ async function bootstrap(): Promise<void> {
       const message = error instanceof Error
         ? error.message
         : String(error)
+      const t = createTranslator(getResolvedLocale())
       currentAuthStatus = {
         configured: false,
         source: resolved.source,
         maskedToken: maskToken(resolved.token),
-        error: `GitHub authentication failed: ${message}`,
+        error: t('auth.authFailed', { message }),
         ghCliAvailable: resolved.ghCliAvailable,
       }
       currentClient = null
@@ -309,23 +356,13 @@ async function bootstrap(): Promise<void> {
       getWindowManager: () => windowManager!,
       refreshAuthAndGateway,
       getAuthStatus: () => ({ ...currentAuthStatus }),
+      getResolvedLocale,
+      onLanguageChanged: () => syncResolvedLocale(),
     })
     ipcRegistered = true
   }
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate(createApplicationMenuTemplate(
-    {
-      openSettings: () => openSettings(),
-      toggleMainDevTools: () => windowManager?.toggleMainDevTools(),
-      toggleBrowserDevTools: () => windowManager?.toggleBrowserDevTools(),
-      checkForUpdates: () => {
-        openSettings()
-        void updater.checkForUpdates({ manual: true })
-      },
-    },
-    process.platform,
-    app.getName(),
-  )))
+  rebuildApplicationMenu(getResolvedLocale())
 
   await refreshAuthAndGateway()
   await windowManager.loadRenderer()

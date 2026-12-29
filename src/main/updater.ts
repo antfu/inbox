@@ -1,5 +1,5 @@
 // @env node
-import type { UpdateState } from '../shared/types'
+import type { ResolvedLocale, UpdateState } from '../shared/types'
 import type { GitHubReleasePayload } from '../shared/update'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import {
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_INITIAL_CHECK_DELAY_MS,
 } from '../shared/constants'
+import { createTranslator } from '../shared/i18n'
 import {
   buildReleaseTagUrl,
   createInitialUpdateState,
@@ -59,6 +60,7 @@ export interface UpdateServiceOptions {
   checkIntervalMs?: number
   fetchFn?: typeof fetch
   loadAutoUpdater?: () => Promise<AutoUpdaterLike | null>
+  getLocale?: () => ResolvedLocale
   onStateChange?: (state: UpdateState) => void
 }
 
@@ -114,6 +116,7 @@ export class UpdateService {
   private readonly checkIntervalMs: number
   private readonly fetchFn: typeof fetch
   private readonly loadAutoUpdaterFn: () => Promise<AutoUpdaterLike | null>
+  private readonly getLocale: () => ResolvedLocale
   private readonly onStateChange?: (state: UpdateState) => void
 
   private state: UpdateState
@@ -143,6 +146,7 @@ export class UpdateService {
     this.checkIntervalMs = options.checkIntervalMs ?? UPDATE_CHECK_INTERVAL_MS
     this.fetchFn = options.fetchFn ?? fetch
     this.loadAutoUpdaterFn = options.loadAutoUpdater ?? defaultLoadAutoUpdater
+    this.getLocale = options.getLocale ?? (() => 'en')
     this.onStateChange = options.onStateChange
     this.state = createInitialUpdateState(this.currentVersion)
   }
@@ -490,6 +494,7 @@ export class UpdateService {
       // Preserve existing release URL even if GitHub Releases lookup fails.
     }
 
+    const t = createTranslator(this.getLocale())
     return this.setState({
       ...beforeDownload,
       status: 'available',
@@ -497,7 +502,7 @@ export class UpdateService {
       downloadUrl,
       progress: undefined,
       canAutoInstall: false,
-      error: 'Automatic install is unavailable for unsigned builds. Download the DMG to update manually.',
+      error: t('settings.updates.unsignedError'),
     })
   }
 }

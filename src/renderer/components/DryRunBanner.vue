@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from '../composables/useI18n'
+
 interface Props {
   matchedCount: number
 }
@@ -10,6 +12,7 @@ interface Emits {
 
 defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -21,29 +24,29 @@ const emit = defineEmits<Emits>()
       <span class="i-lucide-shield-check text-sm text-orange-600 mt-0.5 shrink-0 dark:text-orange-400" aria-hidden="true" />
       <div class="flex-1 min-w-0">
         <p class="leading-snug font-medium m-0">
-          Dry-run preview
+          {{ t('dryRun.title') }}
           <span v-if="matchedCount > 0" class="text-[11px] font-normal opacity-80 tabular-nums">
-            · {{ matchedCount }} matched
+            {{ t('dryRun.matchedCount', { count: matchedCount }) }}
           </span>
         </p>
         <p class="text-[11px] leading-snug mb-0 mt-0.5 opacity-85">
-          Matching noise is tagged only. GitHub notifications stay untouched.
+          {{ t('dryRun.description') }}
         </p>
         <div class="mt-2 flex flex-wrap gap-2 items-center">
           <button
             type="button"
-            title="Turn off Dry-Run and auto-dismiss matching notifications on GitHub"
+            :title="t('dryRun.enableLiveTooltip')"
             class="text-[11px] text-orange-950 font-medium px-2 py-0.75 border border-orange-600/30 rounded bg-orange-500/20 cursor-pointer transition-colors dark:text-orange-100 focus-visible:outline-none hover:bg-orange-500/30 focus-visible:ring-2 focus-visible:ring-sky-500/70"
             @click="emit('enableLive')"
           >
-            Enable live auto-dismiss
+            {{ t('dryRun.enableLive') }}
           </button>
           <button
             type="button"
             class="text-[11px] text-orange-800 px-1.5 py-0.75 border border-transparent rounded bg-transparent cursor-pointer dark:text-orange-200 focus-visible:outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500/70"
             @click="emit('openRules')"
           >
-            Review rules
+            {{ t('dryRun.reviewRules') }}
           </button>
         </div>
       </div>

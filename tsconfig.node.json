@@ -18,6 +18,7 @@
     "electron.vite.config.ts",
     "uno.config.ts",
     "vitest.config.ts",
+    "x18n.config.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts"

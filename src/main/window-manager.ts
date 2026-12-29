@@ -1,9 +1,10 @@
 // @env node
-import type { BrowserBounds, BrowserPaneState, HoverPreviewAnchor, NotificationItem, RefinedGitHubUserscriptSettings, ThemeMode, ThreadSummary, WindowLayoutState } from '../shared/types'
+import type { BrowserBounds, BrowserPaneState, HoverPreviewAnchor, NotificationItem, RefinedGitHubUserscriptSettings, ResolvedLocale, ThemeMode, ThreadSummary, WindowLayoutState } from '../shared/types'
 import { join } from 'node:path'
 import process from 'node:process'
 import { BrowserWindow, clipboard, Menu, nativeTheme, session, WebContentsView } from 'electron'
 import { APP_TITLE, MINIMAL_GITHUB_CSS } from '../shared/constants'
+import { createTranslator } from '../shared/i18n'
 import { isGitHubUrl } from '../shared/url'
 import { loadAppIcon } from './app-icon'
 import {
@@ -20,8 +21,6 @@ import { BrowserTransitionController, computeBrowserViewVisible } from './browse
 import { createContextMenuTemplate, matchDevToolsShortcut, matchSettingsShortcut } from './devtools'
 import { PreviewOverlay } from './preview-overlay'
 import { RefinedGitHubUserscriptController } from './refined-github-userscript'
-
-const BROWSER_DEVTOOLS_TITLE = 'DevTools - GitHub Pane'
 
 export interface WindowManagerCallbacks {
   onBrowserState: (state: BrowserPaneState) => void
@@ -40,6 +39,7 @@ export class WindowManager {
   readonly browserView: WebContentsView
   private readonly previewOverlay: PreviewOverlay
   private readonly userscriptController: RefinedGitHubUserscriptController
+  private locale: ResolvedLocale
   private injectMinimalCss: boolean
   private injectedCssKey: string | null = null
   private readonly transition = new BrowserTransitionController()
@@ -68,10 +68,12 @@ export class WindowManager {
   constructor(
     layout: WindowLayoutState,
     themeMode: ThemeMode,
+    initialLocale: ResolvedLocale,
     injectMinimalCss: boolean,
     refinedGitHubUserscript: RefinedGitHubUserscriptSettings,
     private readonly callbacks: WindowManagerCallbacks,
   ) {
+    this.locale = initialLocale
     this.injectMinimalCss = injectMinimalCss
     this.userscriptController = new RefinedGitHubUserscriptController(refinedGitHubUserscript)
     nativeTheme.themeSource = themeMode
@@ -110,7 +112,7 @@ export class WindowManager {
     this.browserView.setVisible(false)
 
     // Added after browserView so the hover summary card always renders above it
-    this.previewOverlay = new PreviewOverlay(this.mainWindow, this.getResolvedTheme())
+    this.previewOverlay = new PreviewOverlay(this.mainWindow, this.getResolvedTheme(), this.locale)
 
     this.setupWindowEvents()
     this.setupBrowserViewEvents()
@@ -409,8 +411,13 @@ export class WindowManager {
   ): void {
     if (wc.isDestroyed())
       return
-    if (detachDevTools && !wc.isDevToolsOpened())
-      wc.openDevTools({ mode: 'detach', title: BROWSER_DEVTOOLS_TITLE })
+    if (detachDevTools && !wc.isDevToolsOpened()) {
+      const t = createTranslator(this.locale)
+      wc.openDevTools({
+        mode: 'detach',
+        title: t('menu.githubPaneDevToolsTitle'),
+      })
+    }
     wc.inspectElement(Math.round(x), Math.round(y))
     if (wc.devToolsWebContents && !wc.devToolsWebContents.isDestroyed())
       wc.devToolsWebContents.focus()
@@ -432,7 +439,7 @@ export class WindowManager {
         inspectElement: (x, y) => {
           this.inspectWebContentsElement(wc, x, y, detachDevTools)
         },
-      })
+      }, this.locale)
       Menu.buildFromTemplate(template).popup({ window: hostWindow })
     })
   }
@@ -499,10 +506,16 @@ export class WindowManager {
     const wc = this.browserView.webContents
     if (wc.isDestroyed())
       return
-    if (wc.isDevToolsOpened())
+    if (wc.isDevToolsOpened()) {
       wc.closeDevTools()
-    else
-      wc.openDevTools({ mode: 'detach', title: BROWSER_DEVTOOLS_TITLE })
+    }
+    else {
+      const t = createTranslator(this.locale)
+      wc.openDevTools({
+        mode: 'detach',
+        title: t('menu.githubPaneDevToolsTitle'),
+      })
+    }
   }
 
   private async applyMinimalCssIfEnabled(): Promise<void> {
@@ -543,6 +556,11 @@ export class WindowManager {
 
   hasTrafficLights(): boolean {
     return process.platform === 'darwin' && !this.mainWindow.isFullScreen()
+  }
+
+  setLocale(locale: ResolvedLocale): void {
+    this.locale = locale
+    this.previewOverlay.setLocale(locale)
   }
 
   setThemeMode(mode: ThemeMode): void {

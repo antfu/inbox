@@ -2,7 +2,13 @@
 import type { NotificationCategory, RepoGroup, SubjectTypeFilter } from '../../shared/types'
 import type { NotificationCategoryMeta, RepoBadgeColumn } from '../utils/categories'
 import { computed } from 'vue'
-import { BADGE_CATEGORIES, NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORIES_BY_ID } from '../utils/categories'
+import { useI18n } from '../composables/useI18n'
+import {
+  BADGE_CATEGORIES,
+  formatCategoryCount,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORIES_BY_ID,
+} from '../utils/categories'
 
 interface Props {
   group: RepoGroup
@@ -27,12 +33,7 @@ interface BadgeSlot {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
-
-function formatCount(count: number, singular: string, plural: string): string {
-  return count === 1
-    ? `${count} ${singular}`
-    : `${count} ${plural}`
-}
+const { locale, t } = useI18n()
 
 function getSlotWidthClass(maxCount: number): string {
   if (maxCount >= 1000)
@@ -45,12 +46,12 @@ function getSlotWidthClass(maxCount: number): string {
 }
 
 function buildSlotTooltip(category: NotificationCategoryMeta, count: number): string {
-  const countLabel = formatCount(count, category.singular, category.plural)
+  const countLabel = formatCategoryCount(category.id, count, locale.value)
   if (props.activeCategory === undefined)
-    return `Open ${props.group.repoFullName} · ${countLabel}`
+    return t('category.badge.openRepoCategory', { repo: props.group.repoFullName, countLabel })
   if (props.activeCategory === category.id)
-    return `${countLabel} · Click to clear filter`
-  return `Show only ${countLabel}`
+    return t('category.badge.clearFilter', { countLabel })
+  return t('category.badge.showOnly', { countLabel })
 }
 
 function createSlot(category: NotificationCategoryMeta, count: number, widthClass?: string): BadgeSlot {
@@ -135,14 +136,17 @@ const tooltip = computed(() => {
     const count = counts[category.id]
     if (count > 0) {
       categoryTotal += count
-      parts.push(formatCount(count, category.singular, category.plural))
+      parts.push(formatCategoryCount(category.id, count, locale.value))
     }
   }
   if (parts.length === 0)
-    return '0 notifications'
+    return t('category.badge.zeroNotifications')
   if (parts.length === 1)
     return parts[0]
-  return `${parts.join(', ')} (${categoryTotal} total)`
+  return t('category.badge.totalSummary', {
+    parts: parts.join(t('category.badge.listSeparator')),
+    total: categoryTotal,
+  })
 })
 </script>
 

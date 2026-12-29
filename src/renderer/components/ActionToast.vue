@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ActionToast } from '../composables/useNotifications'
+import { useI18n } from '../composables/useI18n'
 
 interface Props {
   toast: ActionToast
@@ -12,6 +13,7 @@ interface Emits {
 
 defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -48,13 +50,13 @@ const emit = defineEmits<Emits>()
             : 'bg-neutral-900/8 text-neutral-800 hover:bg-neutral-900/14 dark:bg-neutral-100/12 dark:text-neutral-100 dark:hover:bg-neutral-100/20'"
           @click="emit('action')"
         >
-          {{ toast.retrying ? 'Retrying…' : toast.action.label }}
+          {{ toast.retrying ? t('toast.retrying') : toast.action.label }}
         </button>
 
         <button
           type="button"
-          aria-label="Dismiss message"
-          title="Dismiss"
+          :aria-label="t('toast.dismissAriaLabel')"
+          :title="t('toast.dismissTitle')"
           class="icon-btn p-0.5!"
           @click="emit('dismiss')"
         >

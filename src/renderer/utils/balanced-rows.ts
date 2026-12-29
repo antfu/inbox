@@ -8,12 +8,35 @@ const COMPACT_GAP = 2
 const LABELED_BASE_WIDTH = 30
 const LABELED_GAP = 4
 const LABEL_CHAR_WIDTH = 6
+const WIDE_CHAR_WIDTH = 11.5
 const COUNT_DIGIT_WIDTH = 6.2
 const LABEL_FIT_MARGIN = 12
 const FILTER_LABEL_BREAKPOINT = 480
 
 export const TRAY_HORIZONTAL_INSET = 38
 export const TRAY_ITEM_GAP = 2
+
+function isWideGlyph(codePoint: number): boolean {
+  return (codePoint >= 0x2E80 && codePoint <= 0x303F)
+    || (codePoint >= 0x3040 && codePoint <= 0xA4CF)
+    || (codePoint >= 0xAC00 && codePoint <= 0xD7AF)
+    || (codePoint >= 0xF900 && codePoint <= 0xFAFF)
+    || (codePoint >= 0xFE10 && codePoint <= 0xFE6F)
+    || (codePoint >= 0xFF00 && codePoint <= 0xFF60)
+    || (codePoint >= 0xFFE0 && codePoint <= 0xFFE6)
+    || (codePoint >= 0x20000 && codePoint <= 0x2FA1F)
+}
+
+function measureLabelWidth(label: string): number {
+  let width = 0
+  for (const ch of label) {
+    const codePoint = ch.codePointAt(0) ?? 0
+    width += isWideGlyph(codePoint)
+      ? WIDE_CHAR_WIDTH
+      : LABEL_CHAR_WIDTH
+  }
+  return width
+}
 
 function distributeEvenly(itemCount: number, rowCount: number): number[] {
   const base = Math.floor(itemCount / rowCount)
@@ -58,7 +81,7 @@ export function estimateFilterButtonWidth(label: string, count: number, showLabe
       : COMPACT_BASE_WIDTH
   }
 
-  const labelWidth = label.length * LABEL_CHAR_WIDTH
+  const labelWidth = measureLabelWidth(label)
   const countWidth = digits > 0
     ? LABELED_GAP + digits * COUNT_DIGIT_WIDTH
     : 0

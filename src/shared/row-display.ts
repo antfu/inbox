@@ -3,12 +3,14 @@ import type {
   EnrichmentOptionalField,
   EnrichThreadsOptions,
   NotificationReason,
+  ResolvedLocale,
   ReviewDecision,
   RowDisplayField,
   RowDisplaySettings,
   SubjectKind,
   ThreadEnrichment,
 } from './types'
+import { createTranslator } from './i18n'
 
 export type SemanticBadgeTone
   = | 'amber'
@@ -34,25 +36,50 @@ export interface VisibleReviewDecision {
   iconKey: 'check' | 'file-diff'
 }
 
-const VISIBLE_AUTHOR_ROLE_LABELS: Partial<Record<AuthorAssociation, string>> = {
-  OWNER: 'Owner',
-  MEMBER: 'Member',
-  COLLABORATOR: 'Collaborator',
-  FIRST_TIME_CONTRIBUTOR: 'First-time',
-  FIRST_TIMER: 'First-time',
+export function getVisibleAuthorRoleLabel(
+  association: AuthorAssociation | undefined,
+  locale: ResolvedLocale = 'en',
+): string | undefined {
+  if (!association)
+    return undefined
+  const t = createTranslator(locale)
+  switch (association) {
+    case 'OWNER':
+      return t('authorRole.owner')
+    case 'MEMBER':
+      return t('authorRole.member')
+    case 'COLLABORATOR':
+      return t('authorRole.collaborator')
+    case 'FIRST_TIME_CONTRIBUTOR':
+    case 'FIRST_TIMER':
+      return t('authorRole.firstTime')
+    default:
+      return undefined
+  }
 }
 
-const VISIBLE_REVIEW_DECISIONS: Partial<Record<ReviewDecision, VisibleReviewDecision>> = {
-  APPROVED: {
-    label: 'Approved',
-    tone: 'emerald',
-    iconKey: 'check',
-  },
-  CHANGES_REQUESTED: {
-    label: 'Changes requested',
-    tone: 'red',
-    iconKey: 'file-diff',
-  },
+export function getVisibleReviewDecision(
+  decision: ReviewDecision | undefined,
+  locale: ResolvedLocale = 'en',
+): VisibleReviewDecision | undefined {
+  if (!decision)
+    return undefined
+  const t = createTranslator(locale)
+  if (decision === 'APPROVED') {
+    return {
+      label: t('reviewDecision.approved'),
+      tone: 'emerald',
+      iconKey: 'check',
+    }
+  }
+  if (decision === 'CHANGES_REQUESTED') {
+    return {
+      label: t('reviewDecision.changesRequested'),
+      tone: 'red',
+      iconKey: 'file-diff',
+    }
+  }
+  return undefined
 }
 
 const REASON_BADGE_TONES: Record<NotificationReason, SemanticBadgeTone> = {
@@ -75,14 +102,6 @@ const REASON_BADGE_TONES: Record<NotificationReason, SemanticBadgeTone> = {
   followed: 'neutral',
   subscribed: 'neutral',
   unknown: 'neutral',
-}
-
-export function getVisibleAuthorRoleLabel(association: AuthorAssociation | undefined): string | undefined {
-  return association ? VISIBLE_AUTHOR_ROLE_LABELS[association] : undefined
-}
-
-export function getVisibleReviewDecision(decision: ReviewDecision | undefined): VisibleReviewDecision | undefined {
-  return decision ? VISIBLE_REVIEW_DECISIONS[decision] : undefined
 }
 
 export function getReasonBadgeTone(reason: NotificationReason): SemanticBadgeTone {

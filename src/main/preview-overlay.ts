@@ -1,6 +1,6 @@
 // @env node
 import type { BrowserWindow } from 'electron'
-import type { HoverPreviewAnchor, NotificationItem, ThreadSummary } from '../shared/types'
+import type { HoverPreviewAnchor, NotificationItem, ResolvedLocale, ThreadSummary } from '../shared/types'
 import { WebContentsView } from 'electron'
 import {
   computePreviewCardBounds,
@@ -17,6 +17,7 @@ export class PreviewOverlay {
   private renderSeq = 0
   private visible = false
   private theme: 'light' | 'dark'
+  private locale: ResolvedLocale
   private activeItem: NotificationItem | null = null
   private activeAnchor: HoverPreviewAnchor | null = null
   private activeSummary: ThreadSummary | null = null
@@ -25,8 +26,10 @@ export class PreviewOverlay {
   constructor(
     private readonly parentWindow: BrowserWindow,
     initialTheme: 'light' | 'dark',
+    initialLocale: ResolvedLocale = 'en',
   ) {
     this.theme = initialTheme
+    this.locale = initialLocale
 
     this.view = new WebContentsView({
       webPreferences: {
@@ -79,6 +82,15 @@ export class PreviewOverlay {
     if (this.theme === theme)
       return
     this.theme = theme
+    if (this.visible && this.activeItem && this.activeAnchor) {
+      void this.renderCurrent(this.renderSeq)
+    }
+  }
+
+  setLocale(locale: ResolvedLocale): void {
+    if (this.locale === locale)
+      return
+    this.locale = locale
     if (this.visible && this.activeItem && this.activeAnchor) {
       void this.renderCurrent(this.renderSeq)
     }
@@ -147,6 +159,8 @@ export class PreviewOverlay {
       this.activeSummary,
       this.activeLoading,
       this.theme,
+      Date.now(),
+      this.locale,
     )
 
     let measuredHeight = INITIAL_ESTIMATED_HEIGHT

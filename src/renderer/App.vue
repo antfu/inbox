@@ -15,8 +15,11 @@ import SettingsModal from './components/SettingsModal.vue'
 import SidebarHeader from './components/SidebarHeader.vue'
 import UnsubscribeConfirmModal from './components/UnsubscribeConfirmModal.vue'
 import { useHoverPreview } from './composables/useHoverPreview'
+import { useI18n } from './composables/useI18n'
 import { useKeyboard } from './composables/useKeyboard'
 import { useNotifications } from './composables/useNotifications'
+
+const { t } = useI18n()
 
 const MIN_SIDEBAR_WIDTH = 260
 const MAX_SIDEBAR_RATIO = 0.62
@@ -514,9 +517,9 @@ onBeforeUnmount(() => {
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize sidebar"
+        :aria-label="t('sidebar.resizeAriaLabel')"
         class="group app-no-drag w-1.5 cursor-col-resize select-none inset-y-0 absolute z-20 -right-[3px]"
-        title="Drag to resize sidebar"
+        :title="t('sidebar.resizeTitle')"
         @pointerdown="onDividerPointerDown"
         @pointermove="onDividerPointerMove"
         @pointerup="onDividerPointerUp"
@@ -567,45 +570,45 @@ onBeforeUnmount(() => {
           <span class="i-octicon-mark-github-16 text-3xl text-neutral-500 mb-3 opacity-50 dark:text-neutral-400" aria-hidden="true" />
           <p class="text-sm text-neutral-700 font-medium m-0 dark:text-neutral-200">
             {{ settings.openNotificationsIn === 'system'
-              ? 'Notifications open in your system browser'
-              : 'Select a notification to open GitHub side-by-side' }}
+              ? t('emptyPane.systemTitle')
+              : t('emptyPane.builtInTitle') }}
           </p>
           <p class="text-xs text-neutral-600 mt-1 max-w-md dark:text-neutral-400">
             {{ settings.openNotificationsIn === 'system'
-              ? 'Click a notification or press Enter to open it in your default browser. Use j/k to browse without leaving Inbox.'
-              : 'GitHub loads directly in this embedded Chromium pane with persistent login, with no CSP issues and the full GitHub UI intact.' }}
+              ? t('emptyPane.systemDescription')
+              : t('emptyPane.builtInDescription') }}
           </p>
 
           <div class="text-[11.5px] text-neutral-600 mt-6 text-left gap-x-6 gap-y-2 grid grid-cols-2 dark:text-neutral-400">
             <div class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">j</kbd>
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">k</kbd>
-              <span>Navigate list</span>
+              <span>{{ t('emptyPane.shortcutNavigate') }}</span>
             </div>
             <div v-if="settings.openNotificationsIn === 'system'" class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">Enter</kbd>
-              <span>Open in browser</span>
+              <span>{{ t('emptyPane.shortcutOpenBrowser') }}</span>
             </div>
             <div class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">⌥X</kbd>
               <kbd v-if="settings.openNotificationsIn === 'system'" class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">x</kbd>
-              <span>Mark Done & next</span>
+              <span>{{ t('emptyPane.shortcutMarkDone') }}</span>
             </div>
             <div class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">m</kbd>
-              <span>Unsubscribe & done</span>
+              <span>{{ t('emptyPane.shortcutUnsubscribe') }}</span>
             </div>
             <div class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">s</kbd>
-              <span>Pin / bypass rules</span>
+              <span>{{ t('emptyPane.shortcutPin') }}</span>
             </div>
             <div class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">r</kbd>
-              <span>Refresh</span>
+              <span>{{ t('emptyPane.shortcutRefresh') }}</span>
             </div>
             <div class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">/</kbd>
-              <span>Filter notifications</span>
+              <span>{{ t('emptyPane.shortcutFilter') }}</span>
             </div>
           </div>
         </div>

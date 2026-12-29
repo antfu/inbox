@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { NotificationItem, PinMetaPatch, PinPriority } from '../../shared/types'
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue'
-import { normalizePinNote, normalizePinPriority, PIN_PRIORITY_OPTIONS } from '../../shared/pin'
+import { getPinPriorityLabel, normalizePinNote, normalizePinPriority, PIN_PRIORITY_OPTIONS } from '../../shared/pin'
+import { useI18n } from '../composables/useI18n'
 
 interface Props {
   item: NotificationItem
@@ -13,6 +14,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { locale, t } = useI18n()
 
 const SAVE_DEBOUNCE_MS = 350
 
@@ -125,7 +127,7 @@ defineExpose({ focusNote })
   <div class="px-3 py-1.5 border-b panel-border bg-amber-50/45 flex shrink-0 flex-wrap gap-2 items-center dark:bg-amber-950/15">
     <div
       role="group"
-      aria-label="Pin priority"
+      :aria-label="t('pin.ariaPriority')"
       class="flex shrink-0 gap-1 items-center"
     >
       <span class="i-lucide-pin text-xs text-amber-600 mr-0.5 dark:text-amber-400" aria-hidden="true" />
@@ -140,7 +142,7 @@ defineExpose({ focusNote })
         :aria-pressed="currentPriority === option.id"
         @click="selectPriority(option.id)"
       >
-        {{ option.label }}
+        {{ getPinPriorityLabel(option.id, locale) }}
       </button>
     </div>
 
@@ -150,8 +152,8 @@ defineExpose({ focusNote })
         ref="noteInput"
         :value="noteDraft"
         type="text"
-        aria-label="Private pin note"
-        placeholder="Add a private note…"
+        :aria-label="t('pin.ariaPrivateNote')"
+        :placeholder="t('pin.notePlaceholder')"
         class="text-xs text-neutral-800 py-0.75 pl-6.5 pr-6 outline-none border panel-border rounded bg-white/90 w-full dark:text-neutral-100 placeholder:text-neutral-400 focus:border-sky-500 dark:bg-neutral-900/90 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-500"
         @input="onNoteInput"
         @blur="flushNote()"
@@ -162,8 +164,8 @@ defineExpose({ focusNote })
         v-if="noteDraft"
         type="button"
         class="icon-btn right-1 absolute p-0.5!"
-        aria-label="Clear note"
-        title="Clear note"
+        :aria-label="t('pin.clearNote')"
+        :title="t('pin.clearNote')"
         @mousedown.prevent
         @click="clearNote"
       >

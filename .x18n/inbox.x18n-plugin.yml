@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://x18n.dev/schema/plugin.json
+name: inbox-i18n
+config:
+  sourceLocale: en
+  resources:
+    - pattern: src/shared/locales/{locale}.json
+scanners:
+  calls:
+    - callee: t
+      key: 0
+      params:
+        arg: 1
+    - callee: useI18n
+      factory: true
+      returns:
+        - t
+      params:
+        arg: 1
+placeholders:
+  - '{name}'
+localeInfo:
+  en:
+    displayName: English
+  zh-CN:
+    displayName: Simplified Chinese
+  zh-TW:
+    displayName: Traditional Chinese

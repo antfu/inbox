@@ -1,5 +1,5 @@
 // @env node
-import type { DefaultAppState, InstalledBrowser } from '../shared/types'
+import type { DefaultAppState, InstalledBrowser, ResolvedLocale } from '../shared/types'
 import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -8,6 +8,7 @@ import process from 'node:process'
 import { promisify } from 'node:util'
 import { app, shell } from 'electron'
 import { APP_BUNDLE_ID, APP_IDENTIFIER, APP_TITLE, INBOX_PROTOCOL } from '../shared/constants'
+import { createTranslator } from '../shared/i18n'
 import { classifyIncomingUrl, isHttpUrl } from '../shared/url'
 
 const execFileAsync = promisify(execFile)
@@ -38,6 +39,7 @@ export interface DefaultAppServiceOptions {
   runCommand?: (command: string, args: string[]) => Promise<CommandResult>
   spawnDetached?: (command: string, args: string[]) => void
   pathExists?: (filePath: string) => boolean
+  getLocale?: () => ResolvedLocale
   onStateChange?: (state: DefaultAppState) => void
 }
 
@@ -292,6 +294,7 @@ export class DefaultAppService {
   private readonly runCommandFn: (command: string, args: string[]) => Promise<CommandResult>
   private readonly spawnDetachedFn: (command: string, args: string[]) => void
   private readonly pathExistsFn: (filePath: string) => boolean
+  private readonly getLocale: () => ResolvedLocale
   private readonly onStateChange?: (state: DefaultAppState) => void
 
   private cachedBrowsers: InstalledBrowser[] = []
@@ -325,6 +328,7 @@ export class DefaultAppService {
     this.runCommandFn = options.runCommand ?? defaultRunCommand
     this.spawnDetachedFn = options.spawnDetached ?? defaultSpawnDetached
     this.pathExistsFn = options.pathExists ?? existsSync
+    this.getLocale = options.getLocale ?? (() => 'en')
     this.onStateChange = options.onStateChange
   }
 
@@ -754,6 +758,7 @@ export class DefaultAppService {
   }
 
   private async registerMacDefaultBrowser(): Promise<DefaultAppState> {
+    const t = createTranslator(this.getLocale())
     const httpOk = this.setAsDefaultProtocolClientFn('http')
     // macOS updates both http and https when the user confirms the http prompt;
     // calling https right after can return -54 while the dialog is open.
@@ -765,12 +770,17 @@ export class DefaultAppService {
     }
     return this.emitState(
       httpOk
-        ? { message: 'Confirm the macOS prompt to use Inbox as your default browser for GitHub links.' }
-        : { error: 'Could not request default browser registration from macOS LaunchServices.' },
+        ? {
+            message: t('settings.defaultApp.msgMacConfirm'),
+          }
+        : {
+            error: t('settings.defaultApp.errMacRequest'),
+          },
     )
   }
 
   private async registerWindowsDefaultBrowser(): Promise<DefaultAppState> {
+    const t = createTranslator(this.getLocale())
     try {
       await this.registerWindowsCapabilities()
     }
@@ -784,11 +794,12 @@ export class DefaultAppService {
       // ignore settings launch failure
     }
     return this.emitState({
-      message: 'Windows Default Apps opened. Select Inbox for HTTP and HTTPS links.',
+      message: t('settings.defaultApp.msgWinOpened'),
     })
   }
 
   private async registerLinuxDefaultBrowser(): Promise<DefaultAppState> {
+    const t = createTranslator(this.getLocale())
     const httpOk = this.setAsDefaultProtocolClientFn('http')
     const httpsOk = this.setAsDefaultProtocolClientFn('https')
     if (!httpOk || !httpsOk) {
@@ -801,12 +812,17 @@ export class DefaultAppService {
     }
     return this.emitState(
       this.isDefaultForHttp()
-        ? { message: 'Inbox is now registered as your default browser for GitHub links.' }
-        : { error: 'Could not update your desktop default browser. Set Inbox in system default apps.' },
+        ? {
+            message: t('settings.defaultApp.msgLinuxRegistered'),
+          }
+        : {
+            error: t('settings.defaultApp.errLinuxRegister'),
+          },
     )
   }
 
   async registerAsDefaultGitHubApp(): Promise<DefaultAppState> {
+    const t = createTranslator(this.getLocale())
     const { currentSystemBrowser, installedBrowsers } = await this.detectBrowsers()
     const fallback = this.resolveSavedOrSuggestedFallback(currentSystemBrowser, installedBrowsers)
     if (fallback && this.getFallbackBrowserSetting() !== fallback)
@@ -814,7 +830,7 @@ export class DefaultAppService {
 
     if ((this.platform === 'darwin' || this.platform === 'linux') && !this.isPackaged) {
       return this.emitState({
-        error: 'Registering as the default app requires a packaged build of Inbox (not pnpm dev).',
+        error: t('settings.defaultApp.errPackagedRequired'),
       })
     }
 
@@ -828,11 +844,12 @@ export class DefaultAppService {
       return this.registerLinuxDefaultBrowser()
 
     return this.emitState({
-      error: 'Default browser registration is not supported on this platform.',
+      error: t('settings.defaultApp.errUnsupportedPlatform'),
     })
   }
 
   private async restoreMacFallbackBrowser(targetId: string): Promise<DefaultAppState> {
+    const t = createTranslator(this.getLocale())
     if (MAC_BUNDLE_ID_RE.test(targetId) && !this.isSelfBrowserId(targetId)) {
       try {
         await this.runCommandFn('osascript', [
@@ -844,7 +861,9 @@ export class DefaultAppService {
           targetId,
         ])
         return this.emitState({
-          message: `Confirm the macOS prompt to restore ${formatFriendlyMacBundleName(targetId)} as your default browser.`,
+          message: t('settings.defaultApp.msgMacRestoreConfirm', {
+            browser: formatFriendlyMacBundleName(targetId),
+          }),
         })
       }
       catch {
@@ -858,14 +877,15 @@ export class DefaultAppService {
       // ignore
     }
     return this.emitState({
-      message: 'macOS System Settings opened. Choose your default web browser under Desktop & Dock.',
+      message: t('settings.defaultApp.msgMacSettingsOpened'),
     })
   }
 
   private async restoreLinuxFallbackBrowser(targetId: string): Promise<DefaultAppState> {
+    const t = createTranslator(this.getLocale())
     if (!LINUX_DESKTOP_ID_RE.test(targetId) || this.isSelfBrowserId(targetId)) {
       return this.emitState({
-        error: 'Invalid fallback browser desktop entry.',
+        error: t('settings.defaultApp.errLinuxInvalidDesktop'),
       })
     }
     try {
@@ -877,17 +897,20 @@ export class DefaultAppService {
         'x-scheme-handler/https',
       ])
       return this.emitState({
-        message: `Restored ${formatFriendlyLinuxDesktopName(targetId)} as your default browser.`,
+        message: t('settings.defaultApp.msgLinuxRestored', {
+          browser: formatFriendlyLinuxDesktopName(targetId),
+        }),
       })
     }
     catch {
       return this.emitState({
-        error: 'Could not restore the fallback browser via xdg-settings.',
+        error: t('settings.defaultApp.errLinuxRestore'),
       })
     }
   }
 
   async restoreFallbackBrowser(): Promise<DefaultAppState> {
+    const t = createTranslator(this.getLocale())
     const { currentSystemBrowser, installedBrowsers } = await this.detectBrowsers()
     const targetId = this.resolveSavedOrSuggestedFallback(currentSystemBrowser, installedBrowsers)
 
@@ -899,13 +922,13 @@ export class DefaultAppService {
         // ignore
       }
       return this.emitState({
-        message: 'Windows Default Apps opened. Choose your preferred browser for HTTP and HTTPS links.',
+        message: t('settings.defaultApp.msgWinRestoreOpened'),
       })
     }
 
     if (!targetId) {
       return this.emitState({
-        error: 'Select a fallback browser first before restoring.',
+        error: t('settings.defaultApp.errSelectFallbackFirst'),
       })
     }
 
@@ -915,7 +938,7 @@ export class DefaultAppService {
       return this.restoreLinuxFallbackBrowser(targetId)
 
     return this.emitState({
-      error: 'Restoring the default browser is not supported on this platform.',
+      error: t('settings.defaultApp.errRestoreUnsupported'),
     })
   }
 

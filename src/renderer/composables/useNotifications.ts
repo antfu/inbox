@@ -37,6 +37,7 @@ import { applyOptimisticRules } from '../../shared/optimistic-rules'
 import { applyPinMeta } from '../../shared/pin'
 import { getRowDisplaySignature } from '../../shared/row-display'
 import { createInitialUpdateState } from '../../shared/update'
+import { setRendererLocale, useI18n } from './useI18n'
 
 export interface ActionToast {
   id: number
@@ -51,12 +52,6 @@ export interface ActionToast {
 }
 
 const ACTION_TOAST_AUTO_DISMISS_MS = 5_000
-
-function formatNotificationCount(count: number): string {
-  return count === 1
-    ? '1 notification'
-    : `${count} notifications`
-}
 
 const EMPTY_BROWSER_STATE: BrowserPaneState = {
   url: '',
@@ -85,6 +80,7 @@ function extractCategoryCounts(items: readonly NotificationItem[]): CategoryCoun
 }
 
 export function useNotifications() {
+  const { t } = useI18n()
   const rawNotifications = shallowRef<NotificationItem[]>([])
   const dismissed = shallowRef<DismissedEntry[]>([])
   const settings = shallowRef<AppSettings>({
@@ -162,16 +158,27 @@ export function useNotifications() {
     }
   }
 
+  function formatNotificationCount(count: number): string {
+    return count === 1
+      ? t('toast.notificationOne')
+      : t('toast.notificationOther', { count })
+  }
+
   function showBulkMarkDoneToast(result: BulkActionResult): void {
     const failedCount = result.failedIds.length
     if (failedCount > 0) {
       const message = result.confirmed > 0
-        ? `Marked ${result.confirmed} done, ${failedCount} failed`
-        : `Failed to mark ${formatNotificationCount(failedCount)} as done`
+        ? t('toast.markedDonePartial', { confirmed: result.confirmed, failed: failedCount })
+        : t('toast.failedMarkDone', {
+            notifications: formatNotificationCount(failedCount),
+          })
       showActionToast({
         kind: 'warning',
         message,
-        action: { label: 'Retry', type: 'retry-mark-done' },
+        action: {
+          label: t('toast.retry'),
+          type: 'retry-mark-done',
+        },
         failedIds: [...result.failedIds],
       })
       return
@@ -179,7 +186,9 @@ export function useNotifications() {
     if (result.confirmed > 0) {
       showActionToast({
         kind: 'info',
-        message: `Marked ${formatNotificationCount(result.confirmed)} as done`,
+        message: t('toast.markedDone', {
+          notifications: formatNotificationCount(result.confirmed),
+        }),
       }, ACTION_TOAST_AUTO_DISMISS_MS)
     }
   }
@@ -1036,57 +1045,15 @@ export function useNotifications() {
 
   const unsubscribers: Array<() => void> = []
 
-  onMounted(async () => {
-    void window.api.setProtectedNotificationIds([]).catch(() => {})
-    const live = new Set<string>()
-
-    unsubscribers.push(
-      window.api.onNotificationsUpdated((items) => {
-        live.add('notifications')
-        rawNotifications.value = items
-      }),
-      window.api.onDismissedUpdated((entries) => {
-        live.add('dismissed')
-        dismissed.value = entries
-      }),
-      window.api.onSyncStatus((status) => {
-        const wasActive = syncStatus.value.syncing || syncStatus.value.enriching
-        const isActive = status.syncing || status.enriching
-        live.add('syncStatus')
-        syncStatus.value = status
-        if (wasActive && !isActive && status.dismissedLastSync > 0) {
-          showActionToast({
-            kind: 'info',
-            message: `Auto-dismissed ${formatNotificationCount(status.dismissedLastSync)}`,
-            action: activeTab.value !== 'dismissed'
-              ? { label: 'View', type: 'view-dismissed' }
-              : undefined,
-          }, ACTION_TOAST_AUTO_DISMISS_MS)
-        }
-      }),
-      window.api.onUpdateStateChanged((state) => {
-        live.add('updateState')
-        updateState.value = state
-      }),
-      window.api.onRefinedGitHubExtensionState((state) => {
-        live.add('refinedGitHubExtensionState')
-        refinedGitHubExtensionState.value = state
-      }),
-      window.api.onBrowserState((state) => {
-        live.add('browserState')
-        browserState.value = state
-        triggerRefreshItem(leaveTracker.onBrowserState(state))
-      }),
-      window.api.onThemeResolved((theme) => {
-        live.add('theme')
-        applyDocumentTheme(theme)
-      }),
-      window.api.onShortcutMarkDone(() => {
-        const item = selectedNotification.value
-        if (item && canMarkDoneChord.value)
-          void markDone(item.id, true)
-      }),
-    )
+  function subscribeOptionalEvents(live: Set<string>): void {
+    if (typeof window.api.onLocaleResolved === 'function') {
+      unsubscribers.push(
+        window.api.onLocaleResolved((locale) => {
+          live.add('locale')
+          setRendererLocale(locale)
+        }),
+      )
+    }
 
     if (typeof window.api.onTrafficLightsChanged === 'function') {
       unsubscribers.push(
@@ -1117,6 +1084,66 @@ export function useNotifications() {
         }),
       )
     }
+  }
+
+  onMounted(async () => {
+    void window.api.setProtectedNotificationIds([]).catch(() => {})
+    const live = new Set<string>()
+
+    unsubscribers.push(
+      window.api.onNotificationsUpdated((items) => {
+        live.add('notifications')
+        rawNotifications.value = items
+      }),
+      window.api.onDismissedUpdated((entries) => {
+        live.add('dismissed')
+        dismissed.value = entries
+      }),
+      window.api.onSyncStatus((status) => {
+        const wasActive = syncStatus.value.syncing || syncStatus.value.enriching
+        const isActive = status.syncing || status.enriching
+        live.add('syncStatus')
+        syncStatus.value = status
+        if (wasActive && !isActive && status.dismissedLastSync > 0) {
+          showActionToast({
+            kind: 'info',
+            message: t('toast.autoDismissed', {
+              notifications: formatNotificationCount(status.dismissedLastSync),
+            }),
+            action: activeTab.value !== 'dismissed'
+              ? {
+                  label: t('toast.view'),
+                  type: 'view-dismissed',
+                }
+              : undefined,
+          }, ACTION_TOAST_AUTO_DISMISS_MS)
+        }
+      }),
+      window.api.onUpdateStateChanged((state) => {
+        live.add('updateState')
+        updateState.value = state
+      }),
+      window.api.onRefinedGitHubExtensionState((state) => {
+        live.add('refinedGitHubExtensionState')
+        refinedGitHubExtensionState.value = state
+      }),
+      window.api.onBrowserState((state) => {
+        live.add('browserState')
+        browserState.value = state
+        triggerRefreshItem(leaveTracker.onBrowserState(state))
+      }),
+      window.api.onThemeResolved((theme) => {
+        live.add('theme')
+        applyDocumentTheme(theme)
+      }),
+      window.api.onShortcutMarkDone(() => {
+        const item = selectedNotification.value
+        if (item && canMarkDoneChord.value)
+          void markDone(item.id, true)
+      }),
+    )
+
+    subscribeOptionalEvents(live)
 
     const initial = await window.api.getInitialState()
     if (disposed)
@@ -1145,6 +1172,8 @@ export function useNotifications() {
     }
     if (!live.has('theme'))
       applyDocumentTheme(initial.resolvedTheme)
+    if (!live.has('locale') && initial.resolvedLocale)
+      setRendererLocale(initial.resolvedLocale)
     ready.value = true
   })
 

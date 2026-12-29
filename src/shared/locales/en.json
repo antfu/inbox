@@ -1,0 +1,698 @@
+{
+  "language": {
+    "label": "Language",
+    "description": "Interface language for Inbox (GitHub pane stays independent)",
+    "system": "Follow system",
+    "en": "English",
+    "zh-CN": "简体中文",
+    "zh-TW": "繁體中文"
+  },
+  "menu": {
+    "about": "About {appName}",
+    "checkForUpdates": "Check for Updates…",
+    "settings": "Settings…",
+    "services": "Services",
+    "hide": "Hide {appName}",
+    "hideOthers": "Hide Others",
+    "showAll": "Show All",
+    "quit": "Quit {appName}",
+    "quitGeneric": "Quit",
+    "file": "File",
+    "closeWindow": "Close Window",
+    "edit": "Edit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "delete": "Delete",
+    "selectAll": "Select All",
+    "view": "View",
+    "reload": "Reload",
+    "forceReload": "Force Reload",
+    "toggleDevTools": "Toggle Developer Tools",
+    "toggleGitHubDevTools": "Toggle GitHub Pane Developer Tools",
+    "resetZoom": "Actual Size",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out",
+    "toggleFullScreen": "Toggle Full Screen",
+    "window": "Window",
+    "minimize": "Minimize",
+    "zoom": "Zoom",
+    "close": "Close",
+    "help": "Help",
+    "githubPaneDevToolsTitle": "DevTools - GitHub Pane",
+    "refinedGitHubOptionsTitle": "Refined GitHub Options",
+    "copyLinkAddress": "Copy Link Address",
+    "openLinkInBrowser": "Open Link in Browser",
+    "inspectElement": "Inspect Element",
+    "markAsDone": "Mark as Done",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "setPriority": "Set Priority",
+    "editNote": "Edit Note…",
+    "addNote": "Add Note…",
+    "unsubscribeAndMuteThread": "Unsubscribe & Mute Thread…",
+    "openInDefaultBrowser": "Open in Default Browser",
+    "copyUrl": "Copy URL",
+    "openRepository": "Open Repository",
+    "openOnGitHub": "Open on GitHub.com",
+    "copyRepositoryUrl": "Copy Repository URL",
+    "markAllAsDone": "Mark All as Done ({count})",
+    "unsubscribeFromRepository": "Unsubscribe from Repository…"
+  },
+  "time": {
+    "now": "now",
+    "minutes": "{count}m",
+    "hours": "{count}h",
+    "days": "{count}d",
+    "months": "{count}mo",
+    "years": "{count}y"
+  },
+  "rateLimit": {
+    "countdownNow": "now",
+    "soon": "Soon",
+    "seconds": "{seconds}s",
+    "minutesSeconds": "{minutes}m{seconds}s",
+    "minutes": "{minutes}m",
+    "hoursMinutes": "{hours}h{minutes}m",
+    "hours": "{hours}h",
+    "resetsShortly": "Resets shortly",
+    "resetIn": "Reset in {countdown}",
+    "rateLimited": "Rate limited",
+    "tooltip": "Rate limited by GitHub · {countdown} (resets at {resetTime})"
+  },
+  "reason": {
+    "mention": "mention",
+    "team_mention": "team mention",
+    "author": "author",
+    "review_requested": "review requested",
+    "approval_requested": "approval",
+    "review_submitted": "reviewed",
+    "comment": "commented",
+    "assigned": "assigned",
+    "security_alert": "security",
+    "ci_activity": "ci activity",
+    "state_change": "state change",
+    "subscribed": "subscribed",
+    "invitation": "invitation",
+    "manual": "manual",
+    "access_requested": "access",
+    "merge_blocked": "merge blocked",
+    "followed": "followed",
+    "starred": "starred",
+    "unknown": "activity"
+  },
+  "state": {
+    "open": "Open",
+    "closed": "Closed",
+    "merged": "Merged",
+    "draft": "Draft",
+    "release": "Release",
+    "commit": "Commit",
+    "workflow": "Workflow",
+    "security": "Security",
+    "discussion": "Discussion"
+  },
+  "authorRole": {
+    "owner": "Owner",
+    "member": "Member",
+    "collaborator": "Collaborator",
+    "firstTime": "First-time"
+  },
+  "reviewDecision": {
+    "approved": "Approved",
+    "changesRequested": "Changes requested"
+  },
+  "ciStatus": {
+    "SUCCESS": "CI checks passed",
+    "FAILURE": "CI checks failed",
+    "ERROR": "CI checks errored",
+    "PENDING": "CI checks pending",
+    "EXPECTED": "CI checks expected"
+  },
+  "pin": {
+    "priority": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "None"
+    },
+    "badge": {
+      "pinned": "pinned",
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "ariaPriority": "Pin priority",
+    "ariaPrivateNote": "Private pin note",
+    "notePlaceholder": "Add a private note…",
+    "clearNote": "Clear note"
+  },
+  "category": {
+    "all": {
+      "label": "All",
+      "title": "All notification types"
+    },
+    "prs": {
+      "label": "PRs",
+      "title": "Pull requests",
+      "countOne": "{count} PR",
+      "countOther": "{count} PRs"
+    },
+    "issues": {
+      "label": "Issues",
+      "title": "Issues",
+      "countOne": "{count} issue",
+      "countOther": "{count} issues"
+    },
+    "security": {
+      "label": "Security",
+      "title": "Security alerts & advisories",
+      "countOne": "{count} security alert",
+      "countOther": "{count} security alerts"
+    },
+    "others": {
+      "label": "Others",
+      "title": "Discussions, releases, CI & other notifications",
+      "countOne": "{count} other",
+      "countOther": "{count} others"
+    },
+    "badge": {
+      "zeroNotifications": "0 notifications",
+      "totalSummary": "{parts} ({total} total)",
+      "listSeparator": ", ",
+      "openRepoCategory": "Open {repo} · {countLabel}",
+      "clearFilter": "{countLabel} · Click to clear filter",
+      "showOnly": "Show only {countLabel}"
+    }
+  },
+  "rowDisplay": {
+    "title": "Row display",
+    "reset": "Reset",
+    "triggerLabel": "Row display options",
+    "triggerLabelCount": "Row display options ({count} enabled)",
+    "author": {
+      "label": "Author",
+      "description": "Avatar & username"
+    },
+    "authorAssociation": {
+      "label": "Author role",
+      "description": "Owner, Member, Collaborator, First-time"
+    },
+    "labels": {
+      "label": "Labels",
+      "description": "GitHub issue & PR labels"
+    },
+    "reactions": {
+      "label": "Reactions",
+      "description": "Notable emoji reactions"
+    },
+    "ciStatus": {
+      "label": "CI status",
+      "description": "PR check status"
+    },
+    "reviewStatus": {
+      "label": "Approval status",
+      "description": "Approved, Changes requested"
+    },
+    "diffStats": {
+      "label": "Diff stats",
+      "description": "PR +additions / -deletions"
+    },
+    "comments": {
+      "label": "Comments",
+      "description": "Comment count"
+    }
+  },
+  "sidebar": {
+    "dryRunBadge": "DRY RUN",
+    "dryRunBadgeTooltip": "Dry-run preview active · Click to open Auto-Dismiss settings",
+    "restart": "Restart",
+    "update": "Update",
+    "autoDismissing": "Auto dismissing…",
+    "checkingRules": "Checking rules…",
+    "syncingCount": "Syncing ({count})…",
+    "syncing": "Syncing…",
+    "autoDismissingTooltip": "Auto-dismissing matched notifications…",
+    "checkingRulesTooltip": "Checking auto-dismiss rules (dry run)…",
+    "fetchingInboxTooltip": "Fetching inbox · page {pages} ({count} items)…",
+    "syncingTooltip": "Syncing GitHub notifications…",
+    "syncError": "Sync error",
+    "clickToRetry": "{error} · Click to retry (r)",
+    "refreshTooltip": "Refresh (r · Shift+click for full sync)",
+    "switchToLight": "Switch to light mode",
+    "switchToDark": "Switch to dark mode",
+    "followsSystem": "{action} (follows system)",
+    "updateReadyTooltip": "Update {version} ready · Click to restart and install",
+    "updateAvailableTooltip": "Update {version} available · Open Settings",
+    "newVersion": "new version",
+    "settingsWithUpdateTooltip": "{tooltip} · Settings",
+    "settingsTooltip": "Settings & Auto-Dismiss Rules",
+    "filterPlaceholder": "Filter by repo, title, #number… (/)",
+    "filterAriaLabel": "Filter notifications",
+    "clearSearch": "Clear search",
+    "clearSearchTooltip": "Clear search (Esc)",
+    "filterByMode": "Filter by mode",
+    "filterByCategory": "Filter by notification category",
+    "resizeAriaLabel": "Resize sidebar",
+    "resizeTitle": "Drag to resize sidebar",
+    "reposTooltip": "Repositories ({repos} · {notifications})",
+    "repoOne": "{count} repo",
+    "repoOther": "{count} repos",
+    "notificationOne": "{count} notification",
+    "notificationOther": "{count} notifications",
+    "countTitle": "{title} ({count})",
+    "tabs": {
+      "repos": {
+        "label": "Repos",
+        "title": "Repositories"
+      },
+      "inbox": {
+        "label": "Inbox",
+        "title": "Inbox"
+      },
+      "unread": {
+        "label": "Unread",
+        "title": "Unread"
+      },
+      "mentions": {
+        "label": "Mentions",
+        "title": "Mentions & review requests"
+      },
+      "participating": {
+        "label": "Active",
+        "title": "Participating & active threads"
+      },
+      "pinned": {
+        "label": "Pinned",
+        "title": "Pinned"
+      },
+      "dismissed": {
+        "label": "Dismissed",
+        "title": "Auto-dismissed log"
+      }
+    }
+  },
+  "auth": {
+    "bannerTitle": "GitHub classic token required",
+    "bannerFallback": "Connect with gh CLI or paste a classic token (ghp_) with notifications scope.",
+    "configureToken": "Configure Token",
+    "recheckGhCli": "Re-check gh CLI",
+    "fineGrainedPatError": "Fine-grained PATs (github_pat_) cannot access GitHub Notifications API. Use a classic token (ghp_ / gho_) or sign in via `gh auth login`.",
+    "notSignedInGhError": "Not signed in to `gh` CLI and no token configured. Run `gh auth login` or add a classic GitHub token in Settings.",
+    "noTokenError": "No GitHub token found. Install & sign in with `gh` CLI or enter a classic Personal Access Token (ghp_) in Settings.",
+    "authFailed": "GitHub authentication failed: {message}"
+  },
+  "dryRun": {
+    "title": "Dry-run preview",
+    "matchedCount": "· {count} matched",
+    "description": "Matching noise is tagged only. GitHub notifications stay untouched.",
+    "enableLive": "Enable live auto-dismiss",
+    "enableLiveTooltip": "Turn off Dry-Run and auto-dismiss matching notifications on GitHub",
+    "reviewRules": "Review rules"
+  },
+  "toast": {
+    "retrying": "Retrying…",
+    "dismissAriaLabel": "Dismiss message",
+    "dismissTitle": "Dismiss",
+    "retry": "Retry",
+    "view": "View",
+    "notificationOne": "1 notification",
+    "notificationOther": "{count} notifications",
+    "markedDone": "Marked {notifications} as done",
+    "markedDonePartial": "Marked {confirmed} done, {failed} failed",
+    "failedMarkDone": "Failed to mark {notifications} as done",
+    "autoDismissed": "Auto-dismissed {notifications}"
+  },
+  "list": {
+    "selectionActions": "Selection actions",
+    "selectedCount": "{count} selected",
+    "deselectAll": "Deselect all",
+    "selectAll": "Select all",
+    "markSelectedDoneTitle": "Mark {count} selected done (x)",
+    "markDone": "Mark done",
+    "doneShort": "Done",
+    "clearSelectionTitle": "Clear selection (Esc)",
+    "clearSelectionAria": "Clear selection",
+    "backToReposTitle": "Back to Repositories (Esc)",
+    "repositories": "Repositories",
+    "markAllInRepoDone": "Mark all {count} in {repo} done",
+    "openRepoInBrowser": "Open {repo} in browser",
+    "allClear": "All clear",
+    "noNotifications": "No notifications match the current view.",
+    "autoDismissing": "Auto-dismissing notifications…",
+    "loading": "Loading notifications…"
+  },
+  "row": {
+    "deselectNotification": "Deselect notification",
+    "selectNotification": "Select notification",
+    "unsubscribeAndMuteTitle": "Unsubscribe & mute",
+    "unsubscribeAndMuteAria": "Unsubscribe and mute",
+    "unpinWithNoteHint": "Unpin (right-click to edit note)",
+    "pinWithNoteHint": "Pin (bypass auto-dismiss · right-click to add note)",
+    "unpinAria": "Unpin notification",
+    "pinAria": "Pin notification",
+    "markDoneTitle": "Mark done (Alt+X)",
+    "markDoneAria": "Mark done",
+    "authorTitle": "Author: {login}",
+    "authorRoleTitle": "Author role: {role}",
+    "reviewStatusTitle": "Review status: {status}",
+    "diffStatsTitle": "+{additions} additions, -{deletions} deletions",
+    "commentOne": "{count} comment",
+    "commentOther": "{count} comments",
+    "dryRunMatchTitle": "Dry-run match: {ruleName} ({action})",
+    "noiseBadge": "noise: {ruleName}"
+  },
+  "dismissed": {
+    "count": "{count} auto-dismissed",
+    "clearLog": "Clear log",
+    "emptyTitle": "No auto-dismissed items yet",
+    "emptyDescription": "Noise cleared by rules appears here so you can audit or open anything anytime."
+  },
+  "toolbar": {
+    "back": "Back",
+    "forward": "Forward",
+    "reloadPage": "Reload page",
+    "copiedUrl": "Copied URL to clipboard",
+    "clickToCopyUrl": "Click to copy URL",
+    "copyUrlAria": "Copy URL: {url}",
+    "noUrlLoaded": "No URL loaded",
+    "copied": "Copied",
+    "selectNotificationPlaceholder": "Select a notification to open on GitHub",
+    "markDoneNextTitle": "Mark done & open next (Alt+X)",
+    "done": "Done",
+    "unpin": "Unpin",
+    "pinShortcutTitle": "Pin notification (s)",
+    "unpinAria": "Unpin notification",
+    "pinAria": "Pin notification",
+    "unsubscribeDoneTitle": "Unsubscribe & mark done (m)",
+    "unsubscribeDoneAria": "Unsubscribe and mark done",
+    "openInDefaultBrowser": "Open in default browser",
+    "closePage": "Close page"
+  },
+  "loadingView": {
+    "errorTitle": "Couldn't load GitHub page",
+    "retry": "Retry",
+    "openInBrowser": "Open in browser",
+    "loadingPage": "Loading page…"
+  },
+  "emptyPane": {
+    "systemTitle": "Notifications open in your system browser",
+    "builtInTitle": "Select a notification to open GitHub side-by-side",
+    "systemDescription": "Click a notification or press Enter to open it in your default browser. Use j/k to browse without leaving Inbox.",
+    "builtInDescription": "GitHub loads directly in this embedded Chromium pane with persistent login, with no CSP issues and the full GitHub UI intact.",
+    "shortcutNavigate": "Navigate list",
+    "shortcutOpenBrowser": "Open in browser",
+    "shortcutMarkDone": "Mark Done & next",
+    "shortcutUnsubscribe": "Unsubscribe & done",
+    "shortcutPin": "Pin / bypass rules",
+    "shortcutRefresh": "Refresh",
+    "shortcutFilter": "Filter notifications"
+  },
+  "preview": {
+    "opened": "opened {time}",
+    "pinned": "pinned",
+    "fileOne": "· {count} file",
+    "fileOther": "· {count} files",
+    "latestBy": "Latest · {author}",
+    "latestComment": "Latest comment"
+  },
+  "unsubscribe": {
+    "threadTitle": "Unsubscribe & mute thread?",
+    "repoTitle": "Unsubscribe from repository?",
+    "cancelTooltip": "Cancel (Esc)",
+    "cancel": "Cancel",
+    "repoCountNoticeOne": "{count} current notification will be marked as done.",
+    "repoCountNoticeOther": "{count} current notifications will be marked as done.",
+    "threadDescription": "This thread will be marked as done and muted on GitHub. You won't receive further notifications unless you are mentioned.",
+    "repoDescription": "This will unwatch this repository on GitHub (switching to participating and @mentions only) and mark its current notifications as done.",
+    "confirm": "Unsubscribe"
+  },
+  "ruleAction": {
+    "markDone": "Mark Done",
+    "markRead": "Mark Read",
+    "unsubscribe": "Unsubscribe & Done"
+  },
+  "presetRule": {
+    "closedOrMerged": "Closed / merged",
+    "dependencyBots": "Renovate / Dependabot PR",
+    "prCommitPushed": "New commit pushed to PR",
+    "ciActivity": "CI activity",
+    "staleApproval": "Stale approval request (>24h)",
+    "resolvedApproval": "Resolved approval request",
+    "cancelledCi": "Cancelled CI workflow",
+    "staleReview": "Stale review request (>{days}d)",
+    "staleCi": "Stale CI activity (>{days}d)",
+    "supersededCi": "Superseded CI run ({branch})",
+    "outdatedCi": "Outdated CI run ({branch})",
+    "olderReleases": "Superseded by {version}"
+  },
+  "settings": {
+    "title": "Settings & Auto-Dismiss Rules",
+    "closeTooltip": "Close (Esc)",
+    "closeAria": "Close settings",
+    "sectionsAria": "Settings sections",
+    "tabs": {
+      "general": "General & Auth",
+      "userscript": "Extensions & Userscript",
+      "presets": "Default Rules",
+      "custom": "Custom Rules ({count})"
+    },
+    "auth": {
+      "title": "GitHub Authentication",
+      "connected": "Connected ({source})",
+      "notConnected": "Not connected",
+      "sourceManual": "manual",
+      "sourceEnv": "env",
+      "sourceGhCli": "gh-cli",
+      "sourceNone": "none",
+      "description": "GitHub's Notifications API requires a classic token (gho_ from gh auth login or ghp_ PAT with notifications / repo scope).",
+      "removeManualToken": "Remove manual token",
+      "recheck": "Re-check",
+      "tokenAria": "Optional manual classic token",
+      "tokenPlaceholder": "Optional manual classic token (ghp_…)",
+      "saveToken": "Save Token"
+    },
+    "updates": {
+      "title": "Updates",
+      "checking": "Checking…",
+      "versionAvailable": "v{version} available",
+      "updateAvailable": "Update available",
+      "downloading": "Downloading {percent}%",
+      "readyToInstall": "Ready to install",
+      "upToDate": "Up to date",
+      "checkFailed": "Check failed",
+      "downloadingVersion": "Downloading v{version}…",
+      "downloadedPrefix": "Version ",
+      "downloadedSuffix": " has been downloaded and is ready to install.",
+      "versionAvailablePrefix": "Version ",
+      "versionAvailableSuffix": " is available on GitHub Releases.",
+      "runningLatest": "You are running the latest version.",
+      "checkingReleases": "Checking GitHub Releases for updates…",
+      "checkErrorFallback": "Could not check for updates.",
+      "autoCheckDesc": "Automatically checks GitHub Releases for new versions.",
+      "checkForUpdates": "Check for updates",
+      "restartToUpdate": "Restart to update",
+      "downloadAndInstall": "Download & Install",
+      "downloadInstaller": "Download installer",
+      "viewRelease": "View release",
+      "unsignedError": "Automatic install is unavailable for unsigned builds. Download the installer to update manually."
+    },
+    "behavior": {
+      "title": "Behavior & Display",
+      "autoDismissTitle": "Auto-dismiss matching noise on sync",
+      "autoDismissDesc": "Automatically run default & custom rules via GitHub API",
+      "dryRunTitle": "Dry-Run mode",
+      "dryRunDesc": "Tag matching noise items with a badge instead of calling markDone on GitHub",
+      "hideIssueNumberTitle": "Hide issue / PR numbers",
+      "hideIssueNumberDesc": "Cleaner titles like Refined GitHub Notifications",
+      "showReactionsTitle": "Show notable reactions (≥3)",
+      "showReactionsDesc": "Display emoji reaction badges from GraphQL enrichment (synced with the sidebar Row Display menu)",
+      "injectMinimalCssTitle": "Inject minimal CSS into GitHub pane",
+      "injectMinimalCssDesc": "Hide GitHub's redundant notification shelf and header unread blue dot",
+      "openInTitle": "Open notifications in",
+      "openInDesc": "Where a notification opens when selected",
+      "openInBuiltIn": "Built-in browser",
+      "openInSystem": "System default browser",
+      "themeTitle": "Theme (synced with GitHub pane)",
+      "themeAria": "Theme",
+      "themeSystem": "System",
+      "themeLight": "Light",
+      "themeDark": "Dark"
+    },
+    "defaultApp": {
+      "title": "Default App for GitHub",
+      "checking": "Checking…",
+      "registered": "Registered",
+      "packagedOnly": "Packaged build only",
+      "notRegistered": "Not registered",
+      "description": "Sets Inbox as your system default browser; GitHub links open in Inbox and all other links forward to your fallback browser.",
+      "fallbackBrowserTitle": "Fallback browser",
+      "fallbackBrowserDesc": "Opens non-GitHub links and OAuth sign-in flows",
+      "noBrowsersDetected": "No browsers detected",
+      "defaultBrowserFallback": "default browser",
+      "registerButton": "Register as default app for GitHub",
+      "restoreButton": "Restore {browser}",
+      "recheck": "Re-check",
+      "deepLinkPrefix": "Deep links via ",
+      "deepLinkSuffix": " also work directly with URL routers like Velja, Finicky, and OpenIn.",
+      "msgMacConfirm": "Confirm the macOS prompt to use Inbox as your default browser for GitHub links.",
+      "errMacRequest": "Could not request default browser registration from macOS LaunchServices.",
+      "msgWinOpened": "Windows Default Apps opened. Select Inbox for HTTP and HTTPS links.",
+      "msgLinuxRegistered": "Inbox is now registered as your default browser for GitHub links.",
+      "errLinuxRegister": "Could not update your desktop default browser. Set Inbox in system default apps.",
+      "errPackagedRequired": "Registering as the default app requires a packaged build of Inbox (not pnpm dev).",
+      "errUnsupportedPlatform": "Default browser registration is not supported on this platform.",
+      "msgMacRestoreConfirm": "Confirm the macOS prompt to restore {browser} as your default browser.",
+      "msgMacSettingsOpened": "macOS System Settings opened. Choose your default web browser under Desktop & Dock.",
+      "errLinuxInvalidDesktop": "Invalid fallback browser desktop entry.",
+      "msgLinuxRestored": "Restored {browser} as your default browser.",
+      "errLinuxRestore": "Could not restore the fallback browser via xdg-settings.",
+      "msgWinRestoreOpened": "Windows Default Apps opened. Choose your preferred browser for HTTP and HTTPS links.",
+      "errSelectFallbackFirst": "Select a fallback browser first before restoring.",
+      "errRestoreUnsupported": "Restoring the default browser is not supported on this platform."
+    },
+    "extensions": {
+      "title": "Refined GitHub Extension",
+      "installedVersion": "Installed v{version}",
+      "installed": "Installed",
+      "installing": "Installing…",
+      "installFailed": "Install failed",
+      "disabled": "Disabled",
+      "descriptionPrefix": "Installs the official",
+      "descriptionSuffix": "Chrome extension into the embedded GitHub pane. Reload the pane after toggling to apply changes to the current page.",
+      "enableAria": "Enable Refined GitHub extension",
+      "options": "Options…",
+      "retryInstall": "Retry install",
+      "reinstallOrUpdate": "Reinstall / Update",
+      "userscriptIntroPrefix": "Built-in webview enhancements ported from",
+      "userscriptIntroSuffix": ". Toggles apply live to the GitHub pane.",
+      "enableAll": "Enable all",
+      "disableAll": "Disable all",
+      "features": {
+        "imageLightbox": {
+          "name": "Image Lightbox",
+          "appliesTo": "Pull Requests & Issues",
+          "description": "Click images in PR and issue comments to view in a keyboard-accessible full-screen lightbox with per-comment gallery, zoom, and smart breadcrumb titles."
+        },
+        "lastRead": {
+          "name": "Last Read Indicator",
+          "appliesTo": "Issues, PRs & Discussions",
+          "description": "Tracks your latest read timeline position per thread and inserts a \"Last read until here\" divider with relative time on subsequent visits."
+        },
+        "notifications": {
+          "name": "Refined Notifications",
+          "appliesTo": "/notifications & shelf",
+          "description": "Enhances GitHub's /notifications page with cleaner rows, auto-refresh, and auto-mark-done rules, plus a Quick Done floating button on pages with the notification shelf."
+        }
+      },
+      "optionsMap": {
+        "lastReadAutoScroll": {
+          "label": "Auto-scroll to last read position",
+          "description": "Smoothly scroll to the \"Last read until here\" divider when reopening a thread."
+        },
+        "notificationsAutoMarkDone": {
+          "label": "Auto mark done on /notifications",
+          "description": "Automatically mark closed/merged, Renovate/Dependabot, silent PR commit, cancelled CI, and stale notifications done in GitHub's inbox view."
+        },
+        "notificationsHideCheckbox": {
+          "label": "Hide row checkboxes",
+          "description": "Hide the selection checkboxes on GitHub's /notifications list items for a cleaner layout."
+        },
+        "notificationsHideIssueNumber": {
+          "label": "Hide issue / PR numbers",
+          "description": "Hide #123 numbers in GitHub's /notifications list rows."
+        },
+        "notificationsHideEmptyInboxImage": {
+          "label": "Hide empty inbox illustration",
+          "description": "Hide the blankslate artwork when GitHub's /notifications inbox is empty."
+        },
+        "notificationsEnhanceShelf": {
+          "label": "Enhance notification shelf",
+          "description": "Hide the top notification shelf and add a Quick Done floating button plus \"Mark done after comment / merge\" checkboxes."
+        },
+        "notificationsShowDetails": {
+          "label": "Detail preview hovercard",
+          "description": "Show a rendered markdown hover preview on /notifications titles (fetches GitHub REST API)."
+        },
+        "notificationsShowReactions": {
+          "label": "Reactions preview badges",
+          "description": "Display notable emoji reaction counts (≥3) inline on /notifications rows (fetches GitHub REST API)."
+        }
+      }
+    },
+    "presets": {
+      "pinnedNotice": "Pinned notifications always bypass all rules.",
+      "groupIssuesPrs": "Issues & Pull Requests",
+      "closedOrMergedTitle": "Closed or merged",
+      "closedOrMergedDesc": "Dismiss closed issues and merged or closed PRs (keeps unread direct @mentions).",
+      "dependencyBotsTitle": "Dependency bot PRs",
+      "dependencyBotsDesc": "Dismiss automated dependency PRs you haven't participated in.",
+      "matchedBotLogins": "Matched bot logins",
+      "saved": "Saved",
+      "botLoginsPlaceholder": "renovate, dependabot, …",
+      "save": "Save",
+      "silentPrCommitsTitle": "Silent PR commits",
+      "silentPrCommitsDesc": "Dismiss notifications when new commits are pushed to a PR without a comment.",
+      "groupCi": "CI & Deployments",
+      "allCiTitle": "All CI workflow runs",
+      "allCiDesc": "Dismiss all GitHub Actions workflow run notifications immediately.",
+      "fineGrainedCi": "Fine-grained CI filters",
+      "coveredByAllCi": "Covered by All CI",
+      "cancelledRunsTitle": "Cancelled runs",
+      "cancelledRunsDesc": "Dismiss workflow runs that were cancelled before completing.",
+      "outdatedRunsTitle": "Outdated runs",
+      "outdatedRunsDesc": "Dismiss runs superseded by a newer run or commit on the same branch.",
+      "deploymentApprovalsTitle": "Deployment approval requests",
+      "deploymentApprovalsDesc": "Dismiss deployment approvals that are already approved or older than 24 hours.",
+      "groupStaleReleases": "Stale & Releases",
+      "staleReviewCiTitle": "Stale review & CI notifications",
+      "staleReviewCiDesc": "Dismiss review requests and CI alerts older than the set number of days.",
+      "staleThresholdAria": "Stale threshold in days",
+      "dayOne": "day",
+      "dayOther": "days",
+      "olderReleasesTitle": "Older release tags",
+      "olderReleasesDesc": "Keep only the latest release tag per repository or package and dismiss older tags."
+    },
+    "custom": {
+      "title": "Add Custom Rule",
+      "nameAria": "Rule name",
+      "namePlaceholder": "Rule name (required)",
+      "repoAria": "Repository glob pattern",
+      "repoPlaceholder": "Repo glob (e.g. antfu/* or owner/repo)",
+      "titleRegexAria": "Title regular expression",
+      "titleRegexPlaceholder": "Title regex (e.g. ^chore\\(release\\))",
+      "reasonAria": "Notification reason",
+      "anyReason": "Any reason",
+      "stateAria": "Subject state",
+      "anyState": "Any state",
+      "authorAria": "Author pattern",
+      "authorPlaceholder": "Author pattern (e.g. *bot*)",
+      "olderThanAria": "Older than days",
+      "olderThanPlaceholder": "Older than N days",
+      "readStateAria": "Read state",
+      "readStateAny": "Read or unread",
+      "readStateUnread": "Unread only",
+      "readStateRead": "Already read only",
+      "actionAria": "Rule action",
+      "actionMarkDone": "Action: Mark Done",
+      "actionMarkRead": "Action: Mark Read",
+      "actionUnsubscribe": "Action: Unsubscribe & Done",
+      "botOnly": "Bot authors only",
+      "addRule": "Add Rule",
+      "empty": "No custom rules yet.",
+      "deleteRule": "Delete rule",
+      "deleteRuleAria": "Delete rule {name}",
+      "summaryNoConditions": "no conditions",
+      "summaryRepo": "repo:{pattern}",
+      "summaryReason": "reason:{reasons}",
+      "summaryState": "state:{states}",
+      "summaryBot": "bot",
+      "summaryAuthor": "author:{pattern}",
+      "summaryOlderThan": ">{days}d",
+      "summaryUnread": "unread",
+      "summaryRead": "read"
+    }
+  }
+}

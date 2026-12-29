@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { DismissedEntry } from '../../shared/types'
 import { formatRelativeTime } from '../../shared/filter'
+import { formatRuleActionLabel, formatRuleMatchName } from '../../shared/rules'
+import { useI18n } from '../composables/useI18n'
 import RepoAvatar from './RepoAvatar.vue'
 
 interface Props {
@@ -14,6 +16,7 @@ interface Emits {
 
 defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { locale, t } = useI18n()
 </script>
 
 <template>
@@ -22,13 +25,13 @@ const emit = defineEmits<Emits>()
       v-if="entries.length > 0"
       class="text-[11px] text-neutral-600 px-3 py-1.5 border-b border-neutral-200/70 flex shrink-0 items-center justify-between dark:text-neutral-400 dark:border-neutral-800/70"
     >
-      <span>{{ entries.length }} auto-dismissed</span>
+      <span>{{ t('dismissed.count', { count: entries.length }) }}</span>
       <button
         type="button"
         class="text-[11px] text-neutral-600 border-0 rounded bg-transparent cursor-pointer transition-colors dark:text-neutral-400 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:text-red-400"
         @click="emit('clear')"
       >
-        Clear log
+        {{ t('dismissed.clearLog') }}
       </button>
     </div>
 
@@ -39,10 +42,10 @@ const emit = defineEmits<Emits>()
       >
         <span class="i-lucide-sparkles text-2xl mb-2 opacity-60" aria-hidden="true" />
         <p class="text-xs text-neutral-700 font-medium m-0 dark:text-neutral-200">
-          No auto-dismissed items yet
+          {{ t('dismissed.emptyTitle') }}
         </p>
         <p class="text-[11px] mt-1">
-          Noise cleared by rules appears here so you can audit or open anything anytime.
+          {{ t('dismissed.emptyDescription') }}
         </p>
       </div>
 
@@ -58,7 +61,7 @@ const emit = defineEmits<Emits>()
             {{ entry.title }}
           </p>
           <span class="text-[10.5px] text-neutral-600 shrink-0 tabular-nums dark:text-neutral-400">
-            {{ formatRelativeTime(entry.dismissedAt) }}
+            {{ formatRelativeTime(entry.dismissedAt, undefined, locale) }}
           </span>
         </div>
 
@@ -68,10 +71,10 @@ const emit = defineEmits<Emits>()
             <span class="truncate">{{ entry.repoFullName }}</span>
           </span>
           <span class="text-[10px] text-neutral-700 px-1.5 py-0.25 rounded bg-neutral-200/70 dark:text-neutral-300 dark:bg-neutral-800">
-            {{ entry.ruleName }}
+            {{ formatRuleMatchName(entry.ruleId, entry.ruleName, locale) }}
           </span>
           <span class="text-[10px] text-neutral-600 dark:text-neutral-400">
-            {{ entry.action }}
+            {{ formatRuleActionLabel(entry.action, locale) }}
           </span>
         </div>
       </button>

@@ -12,6 +12,7 @@ import type {
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { APP_TITLE } from '../../shared/constants'
 import { formatRateLimitResetLabel, formatResetCountdown, isRateLimitError } from '../../shared/rate-limit'
+import { useI18n } from '../composables/useI18n'
 import {
   estimateFilterButtonWidth,
   shouldShowFilterLabels,
@@ -19,7 +20,7 @@ import {
   TRAY_HORIZONTAL_INSET,
   TRAY_ITEM_GAP,
 } from '../utils/balanced-rows'
-import { NOTIFICATION_CATEGORIES } from '../utils/categories'
+import { getCategoryLabel, getCategoryTitle, NOTIFICATION_CATEGORIES } from '../utils/categories'
 import RowDisplayMenu from './RowDisplayMenu.vue'
 
 interface TabCounts {
@@ -76,6 +77,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { locale, t } = useI18n()
 
 const ALWAYS_VISIBLE_SUBJECT_TYPES: ReadonlySet<SubjectTypeFilter> = new Set([
   'all',
@@ -83,74 +85,66 @@ const ALWAYS_VISIBLE_SUBJECT_TYPES: ReadonlySet<SubjectTypeFilter> = new Set([
   'issues',
 ])
 
-const SUBJECT_TYPE_OPTIONS: readonly SubjectTypeOption[] = [
-  {
-    id: 'all',
-    label: 'All',
-    title: 'All notification types',
-    icon: 'i-lucide-layers',
-    iconClass: 'text-neutral-800 dark:text-neutral-100',
-  },
-  ...NOTIFICATION_CATEGORIES.map(category => ({
-    id: category.id,
-    label: category.label,
-    title: category.title,
-    icon: category.icon,
-    iconClass: category.iconClass,
-  })),
-]
-
-const FILTER_TABS: readonly FilterTabOption[] = [
+const FILTER_TAB_ICONS: ReadonlyArray<{ id: FilterTab, icon: string, activeIconClass: string }> = [
   {
     id: 'repos',
-    label: 'Repos',
-    title: 'Repositories',
     icon: 'i-lucide-folder-tree',
     activeIconClass: 'text-emerald-600 dark:text-emerald-400',
   },
   {
     id: 'inbox',
-    label: 'Inbox',
-    title: 'Inbox',
     icon: 'i-lucide-inbox',
     activeIconClass: '',
   },
   {
     id: 'unread',
-    label: 'Unread',
-    title: 'Unread',
     icon: 'i-lucide-bell-dot',
     activeIconClass: 'text-sky-600 dark:text-sky-400',
   },
   {
     id: 'mentions',
-    label: 'Mentions',
-    title: 'Mentions & review requests',
     icon: 'i-lucide-at-sign',
     activeIconClass: 'text-violet-600 dark:text-violet-400',
   },
   {
     id: 'participating',
-    label: 'Active',
-    title: 'Participating & active threads',
     icon: 'i-lucide-flame',
     activeIconClass: 'text-orange-600 dark:text-orange-400',
   },
   {
     id: 'pinned',
-    label: 'Pinned',
-    title: 'Pinned',
     icon: 'i-lucide-pin',
     activeIconClass: 'text-amber-600 dark:text-amber-400',
   },
   {
     id: 'dismissed',
-    label: 'Dismissed',
-    title: 'Auto-dismissed log',
     icon: 'i-lucide-archive',
     activeIconClass: '',
   },
 ]
+
+const subjectTypeOptions = computed<SubjectTypeOption[]>(() => [
+  {
+    id: 'all',
+    label: t('category.all.label'),
+    title: t('category.all.title'),
+    icon: 'i-lucide-layers',
+    iconClass: 'text-neutral-800 dark:text-neutral-100',
+  },
+  ...NOTIFICATION_CATEGORIES.map(category => ({
+    id: category.id,
+    label: getCategoryLabel(category.id, locale.value),
+    title: getCategoryTitle(category.id, locale.value),
+    icon: category.icon,
+    iconClass: category.iconClass,
+  })),
+])
+
+const filterTabs = computed<FilterTabOption[]>(() => FILTER_TAB_ICONS.map(tab => ({
+  ...tab,
+  label: t(`sidebar.tabs.${tab.id}.label`),
+  title: t(`sidebar.tabs.${tab.id}.title`),
+})))
 
 const headerRef = useTemplateRef<HTMLElement>('headerRef')
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
@@ -178,7 +172,7 @@ onMounted(() => {
 })
 
 const visibleSubjectOptions = computed<SubjectTypeOption[]>(() => {
-  return SUBJECT_TYPE_OPTIONS.filter(option =>
+  return subjectTypeOptions.value.filter(option =>
     ALWAYS_VISIBLE_SUBJECT_TYPES.has(option.id)
     || props.subjectType === option.id
     || props.subjectTypeCounts[option.id] > 0,
@@ -188,7 +182,7 @@ const visibleSubjectOptions = computed<SubjectTypeOption[]>(() => {
 const trayInnerWidth = computed(() => Math.max(0, headerWidth.value - TRAY_HORIZONTAL_INSET))
 
 const showFilterTabLabels = computed(() => {
-  const items = FILTER_TABS.map(tab => ({
+  const items = filterTabs.value.map(tab => ({
     label: tab.label,
     count: props.counts[tab.id],
   }))
@@ -204,10 +198,11 @@ const showSubjectLabels = computed(() => {
 })
 
 const filterTabRows = computed<FilterTabOption[][]>(() => {
-  const widths = FILTER_TABS.map(tab =>
+  const tabs = filterTabs.value
+  const widths = tabs.map(tab =>
     estimateFilterButtonWidth(tab.label, props.counts[tab.id], showFilterTabLabels.value),
   )
-  return splitIntoBalancedRows(FILTER_TABS, widths, trayInnerWidth.value, TRAY_ITEM_GAP)
+  return splitIntoBalancedRows(tabs, widths, trayInnerWidth.value, TRAY_ITEM_GAP)
 })
 
 const subjectOptionRows = computed<SubjectTypeOption[][]>(() => {
@@ -226,10 +221,10 @@ const themeIcon = computed(() => {
 
 const themeTooltip = computed(() => {
   const action = props.resolvedTheme === 'dark'
-    ? 'Switch to light mode'
-    : 'Switch to dark mode'
+    ? t('sidebar.switchToLight')
+    : t('sidebar.switchToDark')
   return props.settings.theme === 'system'
-    ? `${action} (follows system)`
+    ? t('sidebar.followsSystem', { action })
     : action
 })
 
@@ -238,27 +233,27 @@ const isSyncActive = computed(() => props.syncStatus.syncing || props.syncStatus
 const syncStatusText = computed(() => {
   if (props.syncStatus.enriching) {
     return props.settings.dryRun
-      ? 'Checking rules…'
-      : 'Auto dismissing…'
+      ? t('sidebar.checkingRules')
+      : t('sidebar.autoDismissing')
   }
   if (!props.syncStatus.syncing)
     return ''
   if (props.syncStatus.progressPages > 0)
-    return `Syncing (${props.syncStatus.progressCount})…`
-  return 'Syncing…'
+    return t('sidebar.syncingCount', { count: props.syncStatus.progressCount })
+  return t('sidebar.syncing')
 })
 
 const syncStatusTooltip = computed(() => {
   if (props.syncStatus.enriching) {
     return props.settings.dryRun
-      ? 'Checking auto-dismiss rules (dry run)…'
-      : 'Auto-dismissing matched notifications…'
+      ? t('sidebar.checkingRulesTooltip')
+      : t('sidebar.autoDismissingTooltip')
   }
   if (!props.syncStatus.syncing)
     return ''
   if (props.syncStatus.progressPages > 0)
-    return `Fetching inbox · page ${props.syncStatus.progressPages} (${props.syncStatus.progressCount} items)…`
-  return 'Syncing GitHub notifications…'
+    return t('sidebar.fetchingInboxTooltip', { pages: props.syncStatus.progressPages, count: props.syncStatus.progressCount })
+  return t('sidebar.syncingTooltip')
 })
 
 const now = shallowRef(Date.now())
@@ -311,23 +306,22 @@ const isRateLimited = computed(() => activeResetAt.value !== null || isRateLimit
 
 const resetCountdownLabel = computed(() => {
   return activeResetAt.value !== null
-    ? formatRateLimitResetLabel(activeResetAt.value, now.value)
+    ? formatRateLimitResetLabel(activeResetAt.value, now.value, locale.value)
     : ''
 })
 
 const compactResetCountdown = computed(() => {
   if (activeResetAt.value === null)
     return ''
-  const countdown = formatResetCountdown(activeResetAt.value, now.value)
-  return countdown === 'now'
-    ? 'Soon'
-    : countdown
+  if (activeResetAt.value - now.value <= 0)
+    return t('rateLimit.soon')
+  return formatResetCountdown(activeResetAt.value, now.value, locale.value)
 })
 
 const inlineErrorLabel = computed(() => {
   if (isRateLimited.value)
-    return 'Rate limited'
-  return props.syncStatus.error?.trim() || 'Sync error'
+    return t('rateLimit.rateLimited')
+  return props.syncStatus.error?.trim() || t('sidebar.syncError')
 })
 
 const errorTooltip = computed(() => {
@@ -335,8 +329,8 @@ const errorTooltip = computed(() => {
   if (!error)
     return ''
   if (activeResetAt.value !== null && resetCountdownLabel.value) {
-    const resetTime = new Date(activeResetAt.value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    return `Rate limited by GitHub · ${resetCountdownLabel.value} (resets at ${resetTime})`
+    const resetTime = new Date(activeResetAt.value).toLocaleTimeString(locale.value, { hour: 'numeric', minute: '2-digit' })
+    return t('rateLimit.tooltip', { countdown: resetCountdownLabel.value, resetTime })
   }
   return error
 })
@@ -345,8 +339,8 @@ const syncButtonTooltip = computed(() => {
   if (isSyncActive.value)
     return syncStatusTooltip.value
   if (hasSyncError.value)
-    return `${errorTooltip.value} · Click to retry (r)`
-  return 'Refresh (r · Shift+click for full sync)'
+    return t('sidebar.clickToRetry', { error: errorTooltip.value })
+  return t('sidebar.refreshTooltip')
 })
 
 const hasUpdateIndicator = computed(() => {
@@ -356,10 +350,10 @@ const hasUpdateIndicator = computed(() => {
 const updatePillTooltip = computed(() => {
   const version = props.updateState.latestVersion
     ? `v${props.updateState.latestVersion}`
-    : 'new version'
+    : t('sidebar.newVersion')
   if (props.updateState.status === 'downloaded')
-    return `Update ${version} ready · Click to restart and install`
-  return `Update ${version} available · Open Settings`
+    return t('sidebar.updateReadyTooltip', { version })
+  return t('sidebar.updateAvailableTooltip', { version })
 })
 
 function onUpdatePillClick(): void {
@@ -372,15 +366,15 @@ function onUpdatePillClick(): void {
 
 function getTabTooltip(tab: FilterTabOption): string {
   if (tab.id === 'repos') {
-    const repoLabel = props.counts.repos === 1
-      ? 'repo'
-      : 'repos'
-    const notificationLabel = props.counts.inbox === 1
-      ? 'notification'
-      : 'notifications'
-    return `Repositories (${props.counts.repos} ${repoLabel} · ${props.counts.inbox} ${notificationLabel})`
+    const repos = props.counts.repos === 1
+      ? t('sidebar.repoOne', { count: props.counts.repos })
+      : t('sidebar.repoOther', { count: props.counts.repos })
+    const notifications = props.counts.inbox === 1
+      ? t('sidebar.notificationOne', { count: props.counts.inbox })
+      : t('sidebar.notificationOther', { count: props.counts.inbox })
+    return t('sidebar.reposTooltip', { repos, notifications })
   }
-  return `${tab.title} (${props.counts[tab.id]})`
+  return t('sidebar.countTitle', { title: tab.title, count: props.counts[tab.id] })
 }
 
 function onSearchEscape(): void {
@@ -423,11 +417,11 @@ defineExpose({ focusSearch })
         <button
           v-if="settings.autoDismissEnabled && settings.dryRun"
           type="button"
-          title="Dry-run preview active · Click to open Auto-Dismiss settings"
+          :title="t('sidebar.dryRunBadgeTooltip')"
           class="app-no-drag text-[9.5px] text-orange-700 font-medium px-1.25 py-0.25 border-0 rounded bg-orange-500/15 shrink-0 cursor-pointer transition-colors dark:text-orange-300 focus-visible:outline-none hover:bg-orange-500/25 focus-visible:ring-2 focus-visible:ring-sky-500/70"
           @click="emit('openSettings')"
         >
-          DRY RUN
+          {{ t('sidebar.dryRunBadge') }}
         </button>
       </div>
 
@@ -445,7 +439,7 @@ defineExpose({ focusSearch })
             :class="updateState.status === 'downloaded' ? 'i-lucide-rotate-ccw' : 'i-lucide-arrow-up-circle'"
             aria-hidden="true"
           />
-          <span>{{ updateState.status === 'downloaded' ? 'Restart' : 'Update' }}</span>
+          <span>{{ updateState.status === 'downloaded' ? t('sidebar.restart') : t('sidebar.update') }}</span>
         </button>
 
         <button
@@ -530,8 +524,8 @@ defineExpose({ focusSearch })
         <button
           type="button"
           class="icon-btn relative"
-          :title="hasUpdateIndicator ? `${updatePillTooltip} · Settings` : 'Settings & Auto-Dismiss Rules'"
-          :aria-label="hasUpdateIndicator ? `${updatePillTooltip} · Settings` : 'Settings & Auto-Dismiss Rules'"
+          :title="hasUpdateIndicator ? t('sidebar.settingsWithUpdateTooltip', { tooltip: updatePillTooltip }) : t('sidebar.settingsTooltip')"
+          :aria-label="hasUpdateIndicator ? t('sidebar.settingsWithUpdateTooltip', { tooltip: updatePillTooltip }) : t('sidebar.settingsTooltip')"
           @click="emit('openSettings')"
         >
           <span class="i-lucide-sliders-horizontal text-xs" aria-hidden="true" />
@@ -552,8 +546,8 @@ defineExpose({ focusSearch })
           ref="searchInput"
           :value="searchQuery"
           type="text"
-          aria-label="Filter notifications"
-          placeholder="Filter by repo, title, #number… (/)"
+          :aria-label="t('sidebar.filterAriaLabel')"
+          :placeholder="t('sidebar.filterPlaceholder')"
           class="text-xs text-neutral-800 py-1 pl-7.5 pr-6 outline-none border panel-border rounded-md bg-white w-full dark:text-neutral-100 placeholder:text-neutral-500 focus:border-sky-500 dark:bg-neutral-900 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:placeholder:text-neutral-400"
           @input="emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
           @keydown.escape="onSearchEscape"
@@ -562,8 +556,8 @@ defineExpose({ focusSearch })
           v-if="searchQuery"
           type="button"
           class="icon-btn right-1 absolute p-0.5!"
-          aria-label="Clear search"
-          title="Clear search (Esc)"
+          :aria-label="t('sidebar.clearSearch')"
+          :title="t('sidebar.clearSearchTooltip')"
           @click="emit('update:searchQuery', '')"
         >
           <span class="i-lucide-x text-xs" aria-hidden="true" />
@@ -572,7 +566,7 @@ defineExpose({ focusSearch })
 
       <div
         role="group"
-        aria-label="Filter by mode"
+        :aria-label="t('sidebar.filterByMode')"
         class="mt-2 p-0.5 border border-neutral-200/80 rounded-lg bg-neutral-200/50 flex flex-col gap-0.5 dark:border-neutral-800 dark:bg-neutral-900/90"
       >
         <div
@@ -617,7 +611,7 @@ defineExpose({ focusSearch })
 
       <div
         role="group"
-        aria-label="Filter by notification category"
+        :aria-label="t('sidebar.filterByCategory')"
         class="mt-1.5 p-0.5 border border-neutral-200/80 rounded-lg bg-neutral-200/50 flex flex-col gap-0.5 dark:border-neutral-800 dark:bg-neutral-900/90"
       >
         <div
@@ -636,8 +630,8 @@ defineExpose({ focusSearch })
                 ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-neutral-50'
                 : 'bg-transparent text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100',
             ]"
-            :title="`${option.title} (${subjectTypeCounts[option.id]})`"
-            :aria-label="`${option.title} (${subjectTypeCounts[option.id]})`"
+            :title="t('sidebar.countTitle', { title: option.title, count: subjectTypeCounts[option.id] })"
+            :aria-label="t('sidebar.countTitle', { title: option.title, count: subjectTypeCounts[option.id] })"
             :aria-pressed="subjectType === option.id"
             @click="emit('update:subjectType', option.id)"
           >

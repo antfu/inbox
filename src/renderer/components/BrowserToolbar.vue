@@ -2,6 +2,7 @@
 import type { BrowserPaneState, NotificationItem } from '../../shared/types'
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { doesBrowserRouteMatchItem } from '../../shared/leave-refetch'
+import { useI18n } from '../composables/useI18n'
 import { copyTextToClipboard } from '../utils/clipboard'
 
 interface Props {
@@ -21,6 +22,7 @@ interface Emits {
 const props = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 const matchedItem = computed<NotificationItem | null>(() => {
   return doesBrowserRouteMatchItem(props.browserState, props.activeItem)
@@ -79,8 +81,8 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="icon-btn"
-        title="Back"
-        aria-label="Back"
+        :title="t('toolbar.back')"
+        :aria-label="t('toolbar.back')"
         :disabled="!browserState.canGoBack"
         @click="emit('navigate', 'back')"
       >
@@ -89,8 +91,8 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="icon-btn"
-        title="Forward"
-        aria-label="Forward"
+        :title="t('toolbar.forward')"
+        :aria-label="t('toolbar.forward')"
         :disabled="!browserState.canGoForward"
         @click="emit('navigate', 'forward')"
       >
@@ -99,8 +101,8 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="icon-btn"
-        title="Reload page"
-        aria-label="Reload page"
+        :title="t('toolbar.reloadPage')"
+        :aria-label="t('toolbar.reloadPage')"
         :disabled="!browserState.url"
         @click="emit('navigate', 'reload')"
       >
@@ -119,8 +121,8 @@ onBeforeUnmount(() => {
         ? 'border-emerald-500/45 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-[#13241e] dark:text-emerald-300'
         : 'panel-border bg-white text-neutral-600 dark:bg-neutral-900 dark:text-neutral-400 enabled:hover:border-neutral-300 enabled:hover:bg-neutral-100/70 enabled:hover:text-neutral-900 enabled:active:bg-neutral-200/60 dark:enabled:hover:border-neutral-700 dark:enabled:hover:bg-neutral-800/80 dark:enabled:hover:text-neutral-100 dark:enabled:active:bg-neutral-800'"
       :disabled="!browserState.url"
-      :title="browserState.url ? (copied ? 'Copied URL to clipboard' : 'Click to copy URL') : undefined"
-      :aria-label="browserState.url ? (copied ? 'Copied URL to clipboard' : `Copy URL: ${browserState.url}`) : 'No URL loaded'"
+      :title="browserState.url ? (copied ? t('toolbar.copiedUrl') : t('toolbar.clickToCopyUrl')) : undefined"
+      :aria-label="browserState.url ? (copied ? t('toolbar.copiedUrl') : t('toolbar.copyUrlAria', { url: browserState.url })) : t('toolbar.noUrlLoaded')"
       @click="copyUrl"
     >
       <span
@@ -132,7 +134,7 @@ onBeforeUnmount(() => {
         class="flex-1 truncate"
         :class="copied ? 'font-medium' : ''"
       >
-        {{ copied ? 'Copied' : (browserState.url || 'Select a notification to open on GitHub') }}
+        {{ copied ? t('toolbar.copied') : (browserState.url || t('toolbar.selectNotificationPlaceholder')) }}
       </span>
       <span
         v-if="browserState.url"
@@ -143,7 +145,7 @@ onBeforeUnmount(() => {
     </button>
 
     <span class="sr-only" role="status" aria-live="polite">
-      {{ copied ? 'Copied URL to clipboard' : '' }}
+      {{ copied ? t('toolbar.copiedUrl') : '' }}
     </span>
 
     <div v-if="browserState.url" class="app-no-drag flex gap-1 items-center">
@@ -151,11 +153,11 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="text-[11.5px] text-emerald-700 font-medium px-2 py-1 border border-emerald-600/30 rounded-md bg-emerald-500/12 inline-flex gap-1 cursor-pointer transition-colors items-center dark:text-emerald-300 focus-visible:outline-none hover:bg-emerald-500/20 focus-visible:ring-2 focus-visible:ring-sky-500/70"
-          title="Mark done & open next (Alt+X)"
+          :title="t('toolbar.markDoneNextTitle')"
           @click="emit('markDone', matchedItem.id)"
         >
           <span class="i-lucide-check text-xs" aria-hidden="true" />
-          <span>Done</span>
+          <span>{{ t('toolbar.done') }}</span>
           <kbd class="text-[10px] font-sans ml-0.5 px-1 rounded bg-emerald-500/15">⌥X</kbd>
         </button>
 
@@ -163,8 +165,8 @@ onBeforeUnmount(() => {
           type="button"
           class="icon-btn"
           :class="matchedItem.pinned ? 'text-amber-600! dark:text-amber-400!' : ''"
-          :title="matchedItem.pinned ? 'Unpin' : 'Pin notification (s)'"
-          :aria-label="matchedItem.pinned ? 'Unpin notification' : 'Pin notification'"
+          :title="matchedItem.pinned ? t('toolbar.unpin') : t('toolbar.pinShortcutTitle')"
+          :aria-label="matchedItem.pinned ? t('toolbar.unpinAria') : t('toolbar.pinAria')"
           :aria-pressed="matchedItem.pinned"
           @click="emit('togglePin', matchedItem.id)"
         >
@@ -174,8 +176,8 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="icon-btn"
-          title="Unsubscribe & mark done (m)"
-          aria-label="Unsubscribe and mark done"
+          :title="t('toolbar.unsubscribeDoneTitle')"
+          :aria-label="t('toolbar.unsubscribeDoneAria')"
           @click="emit('unsubscribe', matchedItem.id)"
         >
           <span class="i-lucide-bell-off text-xs" aria-hidden="true" />
@@ -185,8 +187,8 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="icon-btn"
-        title="Open in default browser"
-        aria-label="Open in default browser"
+        :title="t('toolbar.openInDefaultBrowser')"
+        :aria-label="t('toolbar.openInDefaultBrowser')"
         @click="emit('openExternal', browserState.url)"
       >
         <span class="i-lucide-external-link text-xs" aria-hidden="true" />
@@ -195,8 +197,8 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="icon-btn"
-        title="Close page"
-        aria-label="Close page"
+        :title="t('toolbar.closePage')"
+        :aria-label="t('toolbar.closePage')"
         @click="emit('close')"
       >
         <span class="i-lucide-x text-xs" aria-hidden="true" />

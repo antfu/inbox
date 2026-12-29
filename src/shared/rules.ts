@@ -1,4 +1,4 @@
-import type { AppSettings, CustomRule, NotificationItem, RuleMatch } from './types'
+import type { AppSettings, CustomRule, NotificationItem, ResolvedLocale, RuleAction, RuleMatch } from './types'
 import {
   CANCELLED_CI_TITLE_RE,
   DEPENDENCY_PR_TITLE_RE,
@@ -6,6 +6,7 @@ import {
   PARTICIPATING_REASONS,
 } from './constants'
 import { getUpdatedAtMs } from './filter'
+import { createTranslator } from './i18n'
 
 const MAX_REGEX_CACHE_SIZE = 256
 const globRegexCache = new Map<string, RegExp>()
@@ -275,6 +276,66 @@ export function evaluateNotificationRules(
   }
 
   return null
+}
+
+const STALE_REVIEW_OR_CI_RE = /^Stale (review request|CI activity) \(>(\d+)d\)$/
+const OUTDATED_CI_RE = /^(Superseded|Outdated) CI run \((.+)\)$/
+const SUPERSEDED_RELEASE_RE = /^Superseded by (.+)$/
+
+export function formatRuleActionLabel(action: RuleAction, locale: ResolvedLocale = 'en'): string {
+  const t = createTranslator(locale)
+  return t(`ruleAction.${action}`)
+}
+
+export function formatRuleMatchName(
+  ruleId: string,
+  ruleName: string,
+  locale: ResolvedLocale = 'en',
+): string {
+  if (!ruleId.startsWith('preset:'))
+    return ruleName
+
+  const t = createTranslator(locale)
+  switch (ruleId) {
+    case 'preset:closed-or-merged':
+      return t('presetRule.closedOrMerged')
+    case 'preset:dependency-bots':
+      return t('presetRule.dependencyBots')
+    case 'preset:pr-commit-pushed':
+      return t('presetRule.prCommitPushed')
+    case 'preset:ci-activity':
+      return t('presetRule.ciActivity')
+    case 'preset:cancelled-ci':
+      return t('presetRule.cancelledCi')
+    case 'preset:stale-or-resolved-approval':
+      return ruleName.includes('24h')
+        ? t('presetRule.staleApproval')
+        : t('presetRule.resolvedApproval')
+    case 'preset:stale-review-or-ci': {
+      const match = STALE_REVIEW_OR_CI_RE.exec(ruleName)
+      if (!match)
+        return ruleName
+      return match[1] === 'review request'
+        ? t('presetRule.staleReview', { days: match[2] })
+        : t('presetRule.staleCi', { days: match[2] })
+    }
+    case 'preset:outdated-ci': {
+      const match = OUTDATED_CI_RE.exec(ruleName)
+      if (!match)
+        return ruleName
+      return match[1] === 'Superseded'
+        ? t('presetRule.supersededCi', { branch: match[2] })
+        : t('presetRule.outdatedCi', { branch: match[2] })
+    }
+    case 'preset:older-releases': {
+      const match = SUPERSEDED_RELEASE_RE.exec(ruleName)
+      return match
+        ? t('presetRule.olderReleases', { version: match[1] })
+        : ruleName
+    }
+    default:
+      return ruleName
+  }
 }
 
 export {

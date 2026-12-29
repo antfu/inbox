@@ -3,6 +3,7 @@ import type { NotificationItem } from '../../shared/types'
 import { computed, onMounted, useTemplateRef } from 'vue'
 import { splitRepoFullName } from '../../shared/filter'
 import { resolveSubjectNumber } from '../../shared/url'
+import { useI18n } from '../composables/useI18n'
 
 export type UnsubscribeConfirmTarget
   = | { kind: 'thread', item: NotificationItem }
@@ -19,6 +20,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 const cancelButtonRef = useTemplateRef<HTMLButtonElement>('cancelButtonRef')
 
@@ -55,14 +57,14 @@ onMounted(() => {
             id="unsubscribe-confirm-title"
             class="text-sm text-neutral-900 font-semibold m-0 dark:text-neutral-100"
           >
-            {{ target.kind === 'thread' ? 'Unsubscribe & mute thread?' : 'Unsubscribe from repository?' }}
+            {{ target.kind === 'thread' ? t('unsubscribe.threadTitle') : t('unsubscribe.repoTitle') }}
           </h2>
         </div>
         <button
           type="button"
           class="icon-btn"
-          title="Cancel (Esc)"
-          aria-label="Cancel"
+          :title="t('unsubscribe.cancelTooltip')"
+          :aria-label="t('unsubscribe.cancel')"
           @click="emit('cancel')"
         >
           <span class="i-lucide-x text-sm" aria-hidden="true" />
@@ -102,7 +104,9 @@ onMounted(() => {
             v-if="target.count > 0"
             class="text-[11px] text-neutral-600 mb-0 mt-1 dark:text-neutral-400"
           >
-            {{ target.count }} current {{ target.count === 1 ? 'notification' : 'notifications' }} will be marked as done.
+            {{ target.count === 1
+              ? t('unsubscribe.repoCountNoticeOne', { count: target.count })
+              : t('unsubscribe.repoCountNoticeOther', { count: target.count }) }}
           </p>
         </div>
 
@@ -110,14 +114,14 @@ onMounted(() => {
           v-if="target.kind === 'thread'"
           class="text-xs text-neutral-600 leading-relaxed m-0 dark:text-neutral-400"
         >
-          This thread will be marked as done and muted on GitHub. You won't receive further notifications unless you are mentioned.
+          {{ t('unsubscribe.threadDescription') }}
         </p>
 
         <p
           v-else
           class="text-xs text-neutral-600 leading-relaxed m-0 dark:text-neutral-400"
         >
-          This will unwatch this repository on GitHub (switching to participating and @mentions only) and mark its current notifications as done.
+          {{ t('unsubscribe.repoDescription') }}
         </p>
       </div>
 
@@ -128,7 +132,7 @@ onMounted(() => {
           class="text-xs text-neutral-700 font-medium px-3 py-1.5 border panel-border rounded-md bg-white cursor-pointer transition-colors dark:text-neutral-200 focus-visible:outline-none dark:bg-neutral-800 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:bg-neutral-700"
           @click="emit('cancel')"
         >
-          Cancel
+          {{ t('unsubscribe.cancel') }}
         </button>
         <button
           type="button"
@@ -136,7 +140,7 @@ onMounted(() => {
           @click="emit('confirm')"
         >
           <span class="i-lucide-bell-off text-xs" aria-hidden="true" />
-          <span>Unsubscribe</span>
+          <span>{{ t('unsubscribe.confirm') }}</span>
         </button>
       </div>
     </div>

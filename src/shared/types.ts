@@ -104,6 +104,10 @@ export interface PinMetaPatch {
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 
+export type AppLanguage = 'system' | 'en' | 'zh-CN' | 'zh-TW'
+
+export type ResolvedLocale = 'en' | 'zh-CN' | 'zh-TW'
+
 export type OpenNotificationsIn = 'built-in' | 'system'
 
 type GroupingMode = 'flat' | 'repo'
@@ -255,6 +259,7 @@ export interface AppSettings {
   autoDismissEnabled: boolean
   dryRun: boolean
   theme: ThemeMode
+  language: AppLanguage
   openNotificationsIn: OpenNotificationsIn
   fallbackBrowser: string | null
   grouping: GroupingMode
@@ -399,6 +404,7 @@ export interface InitialStatePayload {
   layout: WindowLayoutState
   browserState: BrowserPaneState
   resolvedTheme: 'light' | 'dark'
+  resolvedLocale: ResolvedLocale
   hasTrafficLights: boolean
 }
 
@@ -531,6 +537,7 @@ export interface IpcApi {
   onExternalGitHubUrlOpened: (cb: (url: string) => void) => () => void
   onBrowserState: (cb: (state: BrowserPaneState) => void) => () => void
   onThemeResolved: (cb: (theme: 'light' | 'dark') => void) => () => void
+  onLocaleResolved: (cb: (locale: ResolvedLocale) => void) => () => void
   onTrafficLightsChanged: (cb: (visible: boolean) => void) => () => void
   onShortcutMarkDone: (cb: () => void) => () => void
   onOpenSettings: (cb: () => void) => () => void
