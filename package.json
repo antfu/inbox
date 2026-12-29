@@ -1,7 +1,7 @@
 {
   "name": "antfu-inbox",
   "type": "module",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "packageManager": "pnpm@12.21.0",
   "description": "Desktop manager for GitHub Notifications built with Electron, Vue, UnoCSS, and forges",
