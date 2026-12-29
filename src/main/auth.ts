@@ -4,6 +4,7 @@ import type { AppDatabase } from './database'
 import { Buffer } from 'node:buffer'
 import { execFile } from 'node:child_process'
 import { accessSync, constants as fsConstants } from 'node:fs'
+import { delimiter } from 'node:path'
 import process from 'node:process'
 import { promisify } from 'node:util'
 import { safeStorage } from 'electron'
@@ -55,12 +56,16 @@ function resolveGhBinary(): string | null {
 
 async function readGhCliToken(): Promise<{ token: string | null, available: boolean }> {
   const binary = resolveGhBinary() ?? 'gh'
+  const extraPaths = process.platform === 'win32'
+    ? []
+    : ['/opt/homebrew/bin', '/usr/local/bin']
+  const pathEntries = [process.env.PATH, ...extraPaths].filter(Boolean)
   try {
     const { stdout } = await execFileAsync(binary, ['auth', 'token'], {
       timeout: 5000,
       env: {
         ...process.env,
-        PATH: `${process.env.PATH ?? ''}:/opt/homebrew/bin:/usr/local/bin`,
+        PATH: pathEntries.join(delimiter),
       },
     })
     const trimmed = stdout.trim()

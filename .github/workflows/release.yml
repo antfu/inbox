@@ -120,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: inbox-*
           path: release
@@ -166,9 +166,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: pnpm
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: inbox-*
           path: release
@@ -193,6 +192,11 @@ jobs:
           > ```
           EOF
           fi
+          cat <<'EOF' >> "$NOTES_FILE"
+
+          > [!NOTE]
+          > **Windows SmartScreen notice:** Windows installers are currently unsigned. Windows Defender SmartScreen may show a warning when running the `.exe` installer (click **More info** → **Run anyway**).
+          EOF
 
       - name: Prepare draft GitHub Release
         shell: bash
@@ -213,9 +217,10 @@ jobs:
           fi
 
       - name: Upload and publish GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          gh release upload "$TAG_NAME" release/* --clobber
-          gh release edit "$TAG_NAME" --draft=false
+          gh release upload "$TAG_NAME" release/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

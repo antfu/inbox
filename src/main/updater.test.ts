@@ -1,6 +1,9 @@
 import type { UpdateState } from '../shared/types'
 import type { AutoUpdaterLike } from './updater'
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UpdateService } from './updater'
 
@@ -251,6 +254,113 @@ describe('updateService', () => {
       canAutoInstall: false,
       downloadUrl: url,
     })
+  })
+
+  it.each([
+    ['deb', 'x64', 'Inbox-0.2.0-linux-amd64.deb'],
+    ['rpm', 'arm64', 'Inbox-0.2.0-linux-aarch64.rpm'],
+  ] as const)('detects Linux %s package-type for fallback downloads and disables autoInstallOnAppQuit', async (packageType, arch, name) => {
+    vi.stubEnv('APPIMAGE', '')
+    const dir = mkdtempSync(join(tmpdir(), 'inbox-updater-test-'))
+    try {
+      writeFileSync(join(dir, 'package-type'), `${packageType}\n`, 'utf8')
+      const url = `https://github.com/antfu/inbox/releases/download/v0.2.0/${name}`
+
+      const fakeUpdater = new FakeAutoUpdater()
+      fakeUpdater.checkForUpdates.mockResolvedValue({
+        updateInfo: { version: '0.2.0' },
+      })
+
+      const autoService = new UpdateService({
+        currentVersion: '0.1.0',
+        isPackaged: true,
+        platform: 'linux',
+        arch,
+        resourcesPath: dir,
+        loadAutoUpdater: async () => fakeUpdater,
+      })
+
+      await autoService.checkForUpdates({ manual: true })
+      expect(fakeUpdater.autoInstallOnAppQuit).toBe(false)
+
+      const fallbackService = new UpdateService({
+        currentVersion: '0.1.0',
+        isPackaged: true,
+        platform: 'linux',
+        arch,
+        resourcesPath: dir,
+        loadAutoUpdater: async () => null,
+        fetchFn: async () => makeJsonResponse({
+          tag_name: 'v0.2.0',
+          assets: [
+            { name, browser_download_url: url },
+          ],
+        }),
+      })
+
+      expect(await fallbackService.checkForUpdates()).toMatchObject({
+        status: 'available',
+        canAutoInstall: false,
+        downloadUrl: url,
+      })
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('handles missing resourcesPath on Linux without selecting an installer', async () => {
+    vi.stubEnv('APPIMAGE', '')
+    const service = new UpdateService({
+      currentVersion: '0.1.0',
+      isPackaged: true,
+      platform: 'linux',
+      arch: 'x64',
+      resourcesPath: undefined,
+      loadAutoUpdater: async () => null,
+      fetchFn: async () => makeJsonResponse({
+        tag_name: 'v0.2.0',
+        assets: [
+          {
+            name: 'Inbox-0.2.0-linux-amd64.deb',
+            browser_download_url: 'https://github.com/antfu/inbox/releases/download/v0.2.0/Inbox-0.2.0-linux-amd64.deb',
+          },
+        ],
+      }),
+    })
+
+    const state = await service.checkForUpdates()
+    expect(state).toMatchObject({
+      status: 'available',
+      canAutoInstall: false,
+    })
+    expect(state.downloadUrl).toBeUndefined()
+  })
+
+  it.each(['win32', 'linux'] as const)('surfaces download errors on %s without triggering macOS unsigned fallback', async (platform) => {
+    const fakeUpdater = new FakeAutoUpdater()
+    fakeUpdater.checkForUpdates.mockResolvedValue({
+      updateInfo: { version: '0.2.0' },
+    })
+    fakeUpdater.downloadUpdate.mockRejectedValue(
+      new Error('ENOENT: no such file or directory, open .../app-update.yml'),
+    )
+
+    const fetchFn = vi.fn<typeof fetch>()
+    const service = new UpdateService({
+      currentVersion: '0.1.0',
+      isPackaged: true,
+      platform,
+      arch: 'x64',
+      fetchFn,
+      loadAutoUpdater: async () => fakeUpdater,
+    })
+
+    await service.checkForUpdates({ manual: true })
+    const failed = await service.downloadUpdate()
+    expect(failed.status).toBe('error')
+    expect(failed.error).toContain('app-update.yml')
+    expect(fetchFn).not.toHaveBeenCalled()
   })
 
   it('keeps background check errors silent while surfacing manual check errors', async () => {

@@ -41,6 +41,8 @@ Windows EXE, Linux AppImage and signed macOS ZIP updates support differential do
 > ```bash
 > xattr -cr /Applications/Inbox.app
 > ```
+>
+> Windows `.exe` installers are currently unsigned, so Windows Defender SmartScreen may display a warning when running the installer (select **More info** → **Run anyway**).
 
 ## Authentication
 

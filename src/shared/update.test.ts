@@ -139,25 +139,44 @@ describe('buildReleaseTagUrl, formatReleaseNotes, and createInitialUpdateState',
 
 describe('pickInstallerAsset', () => {
   const assets = [
+    'arm64.dmg',
     'win-arm64.exe.blockmap',
     'win-x64.exe.blockmap',
     'win-x64.exe',
     'win-arm64.exe',
+    'linux-x86_64.AppImage',
     'linux-arm64.AppImage',
     'linux-amd64.deb',
+    'linux-arm64.deb',
+    'linux-x86_64.rpm',
     'linux-aarch64.rpm',
   ].map(name => makeAsset(`Inbox-1.0.0-${name}`))
 
+  it('delegates macOS selection to DMG matching', () => {
+    expect(pickInstallerAsset(assets, 'darwin', 'arm64')).toBe(assets[0])
+  })
+
   it('selects the Windows EXE for the current architecture and skips blockmaps', () => {
-    expect(pickInstallerAsset(assets, 'win32', 'x64', null)).toBe(assets[2])
-    expect(pickInstallerAsset(assets, 'win32', 'arm64', null)).toBe(assets[3])
+    expect(pickInstallerAsset(assets, 'win32', 'x64')).toBe(assets[3])
+    expect(pickInstallerAsset(assets, 'win32', 'arm64')).toBe(assets[4])
   })
 
   it('preserves the Linux package type and architecture', () => {
-    expect(pickInstallerAsset(assets, 'linux', 'arm64', 'AppImage')).toBe(assets[4])
-    expect(pickInstallerAsset(assets, 'linux', 'x64', 'deb')).toBe(assets[5])
-    expect(pickInstallerAsset(assets, 'linux', 'arm64', 'rpm')).toBe(assets[6])
-    expect(pickInstallerAsset(assets, 'linux', 'x64', 'rpm')).toBeNull()
+    expect(pickInstallerAsset(assets, 'linux', 'x64', 'AppImage')).toBe(assets[5])
+    expect(pickInstallerAsset(assets, 'linux', 'arm64', 'AppImage')).toBe(assets[6])
+    expect(pickInstallerAsset(assets, 'linux', 'x64', 'deb')).toBe(assets[7])
+    expect(pickInstallerAsset(assets, 'linux', 'arm64', 'deb')).toBe(assets[8])
+    expect(pickInstallerAsset(assets, 'linux', 'x64', 'rpm')).toBe(assets[9])
+    expect(pickInstallerAsset(assets, 'linux', 'arm64', 'rpm')).toBe(assets[10])
     expect(pickInstallerAsset(assets, 'linux', 'arm64', null)).toBeNull()
+  })
+
+  it('matches extensions case-insensitively and rejects unsupported platforms or non-http URLs', () => {
+    const upperCaseExe = makeAsset('Inbox-1.0.0-win-x64.EXE')
+    const fileUrlExe = makeAsset('Inbox-1.0.0-win-arm64.exe', 'file:///tmp/Inbox.exe')
+
+    expect(pickInstallerAsset([upperCaseExe], 'win32', 'x64')).toBe(upperCaseExe)
+    expect(pickInstallerAsset([fileUrlExe], 'win32', 'arm64')).toBeNull()
+    expect(pickInstallerAsset(assets, 'freebsd', 'x64', 'AppImage')).toBeNull()
   })
 })

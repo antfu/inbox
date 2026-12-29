@@ -143,20 +143,24 @@ export function pickInstallerAsset(
   assets: readonly GitHubReleaseAsset[],
   platform: string,
   arch: string,
-  linuxExtension: string | null,
+  linuxExtension: string | null = null,
 ): GitHubReleaseAsset | null {
   if (platform === 'darwin')
     return pickMacDmgAsset(assets, arch)
 
+  let extension: string | null = null
+  if (platform === 'win32')
+    extension = 'exe'
+  else if (platform === 'linux')
+    extension = linuxExtension
+
   const matcher = architectureMatcher(arch)
-  const extension = platform === 'win32'
-    ? 'exe'
-    : linuxExtension
   if (!matcher || !extension)
     return null
 
+  const normalizedSuffix = `.${extension.toLowerCase()}`
   return assets.find(asset =>
-    asset.name.endsWith(`.${extension}`)
+    asset.name.toLowerCase().endsWith(normalizedSuffix)
     && matcher.test(asset.name)
     && isHttpUrl(asset.browser_download_url),
   ) ?? null
