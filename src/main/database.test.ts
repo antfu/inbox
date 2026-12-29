@@ -1,9 +1,9 @@
-import type { DismissedEntry, NotificationItem } from '../shared/types'
+import type { DismissedEntry, NotificationItem, OpenNotificationsIn } from '../shared/types'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AppDatabase } from './database'
+import { AppDatabase, applySettingsPatch } from './database'
 
 const databases: AppDatabase[] = []
 const tempDirs: string[] = []
@@ -464,7 +464,7 @@ describe('appDatabase', () => {
     expect(db.getSettings().rowDisplay.author).toBe(true)
   })
 
-  it('defaults openNotificationsIn to built-in and persists the system choice', () => {
+  it('defaults openNotificationsIn to built-in and persists/normalizes on read and write', () => {
     const db = createDb()
     expect(db.getSettings().openNotificationsIn).toBe('built-in')
 
@@ -472,6 +472,23 @@ describe('appDatabase', () => {
     expect(db.getSettings().openNotificationsIn).toBe('system')
 
     db.setKv('settings', JSON.stringify({ openNotificationsIn: 'elsewhere' }))
+    expect(db.getSettings().openNotificationsIn).toBe('built-in')
+
+    const withSystem = applySettingsPatch(db.getSettings(), { openNotificationsIn: 'system' })
+    expect(withSystem.openNotificationsIn).toBe('system')
+
+    const preserved = applySettingsPatch(withSystem, { dryRun: true })
+    expect(preserved.openNotificationsIn).toBe('system')
+
+    const invalidPatch = applySettingsPatch(withSystem, {
+      openNotificationsIn: 'elsewhere' as OpenNotificationsIn,
+    })
+    expect(invalidPatch.openNotificationsIn).toBe('built-in')
+
+    db.saveSettings({
+      ...withSystem,
+      openNotificationsIn: 'elsewhere' as OpenNotificationsIn,
+    })
     expect(db.getSettings().openNotificationsIn).toBe('built-in')
   })
 })

@@ -295,7 +295,7 @@ function onContextMenu(event: MouseEvent): void {
     @mousedown="emit('hoverCancel')"
     @contextmenu.prevent.stop="onContextMenu"
     @click="emit('select', item)"
-    @keydown.enter.self="emit('select', item)"
+    @keydown.enter.self.prevent="emit('select', item)"
     @keydown.space.self.prevent="emit('select', item)"
   >
     <span

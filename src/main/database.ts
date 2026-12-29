@@ -6,6 +6,7 @@ import type {
   CustomRule,
   DismissedEntry,
   NotificationItem,
+  OpenNotificationsIn,
   ThreadEnrichment,
   ThreadSummary,
   WindowLayoutState,
@@ -28,6 +29,51 @@ interface DismissedNotificationRecord {
   updatedAt: string | null
   dismissedAt: string
   apiConfirmed: boolean
+}
+
+function normalizeOpenNotificationsIn(value: unknown): OpenNotificationsIn {
+  return value === 'system'
+    ? 'system'
+    : 'built-in'
+}
+
+export function applySettingsPatch(
+  current: AppSettings,
+  partial: Partial<AppSettings>,
+): AppSettings {
+  const nextRowDisplay = partial.rowDisplay !== undefined || partial.showReactions !== undefined
+    ? mergeRowDisplaySettings({
+        ...current.rowDisplay,
+        ...(partial.showReactions !== undefined
+          ? { reactions: partial.showReactions }
+          : undefined),
+        ...partial.rowDisplay,
+      })
+    : current.rowDisplay
+  return {
+    ...current,
+    ...partial,
+    openNotificationsIn: partial.openNotificationsIn !== undefined
+      ? normalizeOpenNotificationsIn(partial.openNotificationsIn)
+      : current.openNotificationsIn,
+    showReactions: nextRowDisplay.reactions,
+    rowDisplay: nextRowDisplay,
+    presets: partial.presets
+      ? {
+          ...current.presets,
+          ...partial.presets,
+          dependencyBotLogins: partial.presets.dependencyBotLogins
+            ? [...partial.presets.dependencyBotLogins]
+            : [...current.presets.dependencyBotLogins],
+        }
+      : current.presets,
+    refinedGitHubUserscript: partial.refinedGitHubUserscript
+      ? mergeRefinedGitHubUserscriptSettings({
+          ...current.refinedGitHubUserscript,
+          ...partial.refinedGitHubUserscript,
+        })
+      : current.refinedGitHubUserscript,
+  }
 }
 
 function cloneSettings(settings: AppSettings): AppSettings {
@@ -240,9 +286,7 @@ export class AppDatabase {
         resolved = {
           ...DEFAULT_SETTINGS,
           ...parsed,
-          openNotificationsIn: parsed.openNotificationsIn === 'system'
-            ? 'system'
-            : 'built-in',
+          openNotificationsIn: normalizeOpenNotificationsIn(parsed.openNotificationsIn),
           showReactions: rowDisplay.reactions,
           rowDisplay,
           presets: {
@@ -265,8 +309,12 @@ export class AppDatabase {
   }
 
   saveSettings(settings: AppSettings): void {
-    this.stmtSetKv.run('settings', JSON.stringify(settings))
-    this.cachedSettings = cloneSettings(settings)
+    const normalized: AppSettings = {
+      ...settings,
+      openNotificationsIn: normalizeOpenNotificationsIn(settings.openNotificationsIn),
+    }
+    this.stmtSetKv.run('settings', JSON.stringify(normalized))
+    this.cachedSettings = cloneSettings(normalized)
   }
 
   getCustomRules(): CustomRule[] {

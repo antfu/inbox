@@ -2,7 +2,6 @@
 import type { NotificationItem, RepoGroup } from '../shared/types'
 import type { UnsubscribeConfirmTarget } from './components/UnsubscribeConfirmModal.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
-import { doesBrowserRouteMatchItem } from '../shared/leave-refetch'
 import AuthBanner from './components/AuthBanner.vue'
 import BrowserLoadingView from './components/BrowserLoadingView.vue'
 import BrowserToolbar from './components/BrowserToolbar.vue'
@@ -35,6 +34,7 @@ const {
   searchQuery,
   selectedId,
   selectedNotification,
+  canMarkDoneChord,
   activeBrowserTarget,
   sidebarWidth,
   filteredItems,
@@ -216,9 +216,6 @@ function onRepoContextMenu(group: RepoGroup, event: MouseEvent): void {
 }
 
 const canGoBackToRepos = computed(() => activeRepoGroup.value !== null)
-const canMarkDoneChord = computed(() => {
-  return doesBrowserRouteMatchItem(browserState.value, selectedNotification.value)
-})
 
 useKeyboard({
   items: visibleItems,
@@ -229,7 +226,8 @@ useKeyboard({
   canGoBackToRepos,
   repoGroups,
   highlightedRepo,
-  onSelect: item => void selectNotification(item),
+  onSelect: item => void selectNotification(item, { openExternal: false }),
+  onOpen: item => void selectNotification(item),
   onFocusRepo: focusRepo,
   onOpenRepo: openRepo,
   onBackToRepos: closeRepo,
@@ -420,10 +418,14 @@ onBeforeUnmount(() => {
         >
           <span class="i-octicon-mark-github-16 text-3xl text-neutral-500 mb-3 opacity-50 dark:text-neutral-400" aria-hidden="true" />
           <p class="text-sm text-neutral-700 font-medium m-0 dark:text-neutral-200">
-            Select a notification to open GitHub side-by-side
+            {{ settings.openNotificationsIn === 'system'
+              ? 'Notifications open in your system browser'
+              : 'Select a notification to open GitHub side-by-side' }}
           </p>
           <p class="text-xs text-neutral-600 mt-1 max-w-md dark:text-neutral-400">
-            GitHub loads directly in this embedded Chromium pane with persistent login, with no CSP issues and the full GitHub UI intact.
+            {{ settings.openNotificationsIn === 'system'
+              ? 'Click a notification or press Enter to open it in your default browser. Use j/k to browse without leaving Inbox.'
+              : 'GitHub loads directly in this embedded Chromium pane with persistent login, with no CSP issues and the full GitHub UI intact.' }}
           </p>
 
           <div class="text-[11.5px] text-neutral-600 mt-6 text-left gap-x-6 gap-y-2 grid grid-cols-2 dark:text-neutral-400">
@@ -432,8 +434,13 @@ onBeforeUnmount(() => {
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">k</kbd>
               <span>Navigate list</span>
             </div>
+            <div v-if="settings.openNotificationsIn === 'system'" class="flex gap-2 items-center">
+              <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">Enter</kbd>
+              <span>Open in browser</span>
+            </div>
             <div class="flex gap-2 items-center">
               <kbd class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">⌥X</kbd>
+              <kbd v-if="settings.openNotificationsIn === 'system'" class="text-[10px] text-neutral-700 font-mono px-1.5 py-0.5 border panel-border rounded bg-white dark:text-neutral-300 dark:bg-neutral-900">x</kbd>
               <span>Mark Done & next</span>
             </div>
             <div class="flex gap-2 items-center">
