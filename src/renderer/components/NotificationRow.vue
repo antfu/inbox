@@ -4,6 +4,7 @@ import type {
   AppSettings,
   CiRollupState,
   NotificationItem,
+  PinPriority,
   ReactionCounts,
 } from '../../shared/types'
 import { computed, shallowRef, watch } from 'vue'
@@ -35,6 +36,7 @@ interface Emits {
   (e: 'markDone', id: string): void
   (e: 'unsubscribe', id: string): void
   (e: 'togglePin', id: string): void
+  (e: 'editPinNote', item: NotificationItem): void
   (e: 'contextmenu', item: NotificationItem, event: MouseEvent): void
   (e: 'hoverStart', item: NotificationItem, el: HTMLElement): void
   (e: 'hoverEnd', id: string): void
@@ -287,6 +289,21 @@ const ariaSelected = computed(() => {
     : 'false'
 })
 
+const PIN_PRIORITY_BADGE_META: Record<Exclude<PinPriority, 'none'>, { label: string, className: string }> = {
+  high: { label: 'high', className: BADGE_TONE_CLASSES.rose },
+  medium: { label: 'medium', className: BADGE_TONE_CLASSES.amber },
+  low: { label: 'low', className: BADGE_TONE_CLASSES.sky },
+}
+
+const pinBadgeMeta = computed<{ label: string, className: string } | null>(() => {
+  if (!props.item.pinned)
+    return null
+  const priority = props.item.pinPriority
+  if (priority && priority !== 'none')
+    return PIN_PRIORITY_BADGE_META[priority]
+  return { label: 'pinned', className: BADGE_TONE_CLASSES.amber }
+})
+
 function onMouseEnter(event: MouseEvent): void {
   const el = event.currentTarget
   if (el instanceof HTMLElement)
@@ -404,10 +421,11 @@ function onContextMenu(event: MouseEvent): void {
               type="button"
               class="icon-btn p-1!"
               :class="item.pinned ? 'text-amber-600! dark:text-amber-400!' : ''"
-              :title="item.pinned ? 'Unpin' : 'Pin (bypass auto-dismiss)'"
+              :title="item.pinned ? 'Unpin (right-click to edit note)' : 'Pin (bypass auto-dismiss · right-click to add note)'"
               :aria-label="item.pinned ? 'Unpin notification' : 'Pin notification'"
               :aria-pressed="item.pinned"
               @click="emit('togglePin', item.id)"
+              @contextmenu.prevent.stop="emit('hoverCancel'); emit('editPinNote', item)"
             >
               <span class="i-lucide-pin text-xs" aria-hidden="true" />
             </button>
@@ -530,11 +548,12 @@ function onContextMenu(event: MouseEvent): void {
           class="ml-auto flex shrink-0 gap-1.5 items-center"
         >
           <span
-            v-if="item.pinned"
-            class="text-[10.5px] text-amber-700 leading-tight font-medium px-1.5 py-px rounded bg-amber-500/12 inline-flex gap-0.5 items-center dark:text-amber-300"
+            v-if="pinBadgeMeta"
+            class="text-[10.5px] leading-tight font-medium px-1.5 py-px rounded inline-flex gap-0.5 items-center"
+            :class="pinBadgeMeta.className"
           >
             <span class="i-lucide-pin text-[10px]" aria-hidden="true" />
-            pinned
+            {{ pinBadgeMeta.label }}
           </span>
 
           <span
@@ -579,6 +598,15 @@ function onContextMenu(event: MouseEvent): void {
         >
           +{{ overflowLabelNames.length }}
         </span>
+      </div>
+
+      <div
+        v-if="item.pinned && item.pinNote"
+        class="text-[11px] text-amber-800/90 mt-1 flex gap-1 min-w-0 items-center dark:text-amber-200/80"
+        :title="item.pinNote"
+      >
+        <span class="i-lucide-sticky-note text-[10.5px] opacity-75 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ item.pinNote }}</span>
       </div>
     </div>
   </div>

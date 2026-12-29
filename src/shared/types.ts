@@ -90,6 +90,18 @@ export interface EnrichThreadsOptions {
 
 export type RuleAction = 'markDone' | 'markRead' | 'unsubscribe'
 
+export type PinPriority = 'none' | 'low' | 'medium' | 'high'
+
+export interface PinMeta {
+  priority: PinPriority
+  note: string
+}
+
+export interface PinMetaPatch {
+  priority?: PinPriority
+  note?: string
+}
+
 export type ThemeMode = 'system' | 'light' | 'dark'
 
 export type OpenNotificationsIn = 'built-in' | 'system'
@@ -174,6 +186,8 @@ export interface NotificationItem {
   updatedAt: string
   lastReadAt?: string
   pinned: boolean
+  pinPriority?: PinPriority
+  pinNote?: string
   enrichment?: ThreadEnrichment
   dryRunMatch?: RuleMatch
 }
@@ -446,6 +460,8 @@ export interface NotificationContextMenuPayload {
   id: string
   url: string
   pinned: boolean
+  pinPriority?: PinPriority
+  pinNote?: string
   x: number
   y: number
 }
@@ -460,6 +476,8 @@ export interface RepoContextMenuPayload {
 export type SidebarContextMenuAction
   = | { type: 'mark-done', id: string }
     | { type: 'toggle-pin', id: string }
+    | { type: 'set-pin-priority', id: string, priority: PinPriority }
+    | { type: 'edit-pin-note', id: string }
     | { type: 'unsubscribe', id: string }
     | { type: 'open-repo', repoFullName: string }
     | { type: 'mark-repo-done', repoFullName: string }
@@ -480,6 +498,7 @@ export interface IpcApi {
   unsubscribe: (id: string) => Promise<void>
   unsubscribeRepo: (repoFullName: string) => Promise<void>
   togglePin: (id: string) => Promise<boolean>
+  setPinMeta: (id: string, patch: PinMetaPatch) => Promise<PinMeta>
   setProtectedNotificationIds: (ids: string[]) => Promise<void>
   showNotificationContextMenu: (payload: NotificationContextMenuPayload) => Promise<void>
   showRepoContextMenu: (payload: RepoContextMenuPayload) => Promise<void>

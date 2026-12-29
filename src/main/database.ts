@@ -7,12 +7,15 @@ import type {
   DismissedEntry,
   NotificationItem,
   OpenNotificationsIn,
+  PinMeta,
+  PinMetaPatch,
   ThreadEnrichment,
   ThreadSummary,
   WindowLayoutState,
 } from '../shared/types'
 import { DatabaseSync } from 'node:sqlite'
 import { DEFAULT_SETTINGS } from '../shared/constants'
+import { applyPinMeta, normalizePinNote, normalizePinPriority } from '../shared/pin'
 import { mergeRefinedGitHubUserscriptSettings } from '../shared/refined-github-userscript'
 import { mergeRowDisplaySettings } from '../shared/row-display'
 
@@ -111,6 +114,7 @@ export class AppDatabase {
   private readonly stmtDeleteKv: StatementSync
   private readonly stmtGetPins: StatementSync
   private readonly stmtInsertPin: StatementSync
+  private readonly stmtUpsertPinMeta: StatementSync
   private readonly stmtDeletePin: StatementSync
   private readonly stmtGetNotifications: StatementSync
   private readonly stmtGetNotificationById: StatementSync
@@ -134,7 +138,7 @@ export class AppDatabase {
 
   private cachedSettings: AppSettings | null = null
   private cachedCustomRules: CustomRule[] | null = null
-  private cachedPinnedIds: Set<string> | null = null
+  private cachedPins: Map<string, PinMeta> | null = null
   private cachedDismissedNotificationIds: Map<string, DismissedNotificationRecord> | null = null
 
   constructor(filename: string) {
@@ -152,8 +156,9 @@ export class AppDatabase {
     this.stmtGetKv = this.db.prepare('SELECT value FROM kv WHERE key = ?')
     this.stmtSetKv = this.db.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     this.stmtDeleteKv = this.db.prepare('DELETE FROM kv WHERE key = ?')
-    this.stmtGetPins = this.db.prepare('SELECT notification_id FROM pins')
-    this.stmtInsertPin = this.db.prepare('INSERT INTO pins (notification_id, pinned_at) VALUES (?, ?) ON CONFLICT(notification_id) DO NOTHING')
+    this.stmtGetPins = this.db.prepare('SELECT notification_id, priority, note FROM pins')
+    this.stmtInsertPin = this.db.prepare('INSERT INTO pins (notification_id, pinned_at, priority, note) VALUES (?, ?, ?, ?) ON CONFLICT(notification_id) DO NOTHING')
+    this.stmtUpsertPinMeta = this.db.prepare('INSERT INTO pins (notification_id, pinned_at, priority, note) VALUES (?, ?, ?, ?) ON CONFLICT(notification_id) DO UPDATE SET priority = excluded.priority, note = excluded.note')
     this.stmtDeletePin = this.db.prepare('DELETE FROM pins WHERE notification_id = ?')
     this.stmtGetNotifications = this.db.prepare('SELECT payload FROM notifications ORDER BY updated_at DESC')
     this.stmtGetNotificationById = this.db.prepare('SELECT payload FROM notifications WHERE id = ?')
@@ -223,7 +228,9 @@ export class AppDatabase {
 
       CREATE TABLE IF NOT EXISTS pins (
         notification_id TEXT PRIMARY KEY,
-        pinned_at TEXT NOT NULL
+        pinned_at TEXT NOT NULL,
+        priority TEXT NOT NULL DEFAULT 'none',
+        note TEXT NOT NULL DEFAULT ''
       );
 
       CREATE TABLE IF NOT EXISTS dismissed_log (
@@ -243,6 +250,16 @@ export class AppDatabase {
         api_confirmed INTEGER NOT NULL DEFAULT 0
       );
     `)
+    this.migratePinsSchema()
+  }
+
+  private migratePinsSchema(): void {
+    const columns = this.db.prepare('PRAGMA table_info(pins)').all() as Array<{ name: string }>
+    const columnNames = new Set(columns.map(col => col.name))
+    if (!columnNames.has('priority'))
+      this.db.exec(`ALTER TABLE pins ADD COLUMN priority TEXT NOT NULL DEFAULT 'none'`)
+    if (!columnNames.has('note'))
+      this.db.exec(`ALTER TABLE pins ADD COLUMN note TEXT NOT NULL DEFAULT ''`)
   }
 
   private runInTransaction(work: () => void): void {
@@ -386,23 +403,82 @@ export class AppDatabase {
     this.setKv('window_layout', JSON.stringify(layout))
   }
 
-  getPinnedIds(): Set<string> {
-    if (!this.cachedPinnedIds) {
-      const rows = this.stmtGetPins.all() as Array<{ notification_id: string }>
-      this.cachedPinnedIds = new Set(rows.map(r => r.notification_id))
+  private ensurePinsCache(): Map<string, PinMeta> {
+    if (!this.cachedPins) {
+      const rows = this.stmtGetPins.all() as Array<{
+        notification_id: string
+        priority: string
+        note: string
+      }>
+      const map = new Map<string, PinMeta>()
+      for (const row of rows) {
+        map.set(row.notification_id, {
+          priority: normalizePinPriority(row.priority),
+          note: normalizePinNote(row.note),
+        })
+      }
+      this.cachedPins = map
     }
-    return new Set(this.cachedPinnedIds)
+    return this.cachedPins
+  }
+
+  getPinsMap(): Map<string, PinMeta> {
+    const map = new Map<string, PinMeta>()
+    for (const [id, meta] of this.ensurePinsCache().entries())
+      map.set(id, { ...meta })
+    return map
+  }
+
+  getPinnedIds(): Set<string> {
+    return new Set(this.ensurePinsCache().keys())
+  }
+
+  getPinMeta(notificationId: string): PinMeta | null {
+    const meta = this.ensurePinsCache().get(notificationId)
+    return meta
+      ? { ...meta }
+      : null
   }
 
   setPinned(notificationId: string, pinned: boolean): void {
+    const cache = this.ensurePinsCache()
     if (pinned) {
-      this.stmtInsertPin.run(notificationId, new Date().toISOString())
-      this.cachedPinnedIds?.add(notificationId)
+      this.stmtInsertPin.run(notificationId, new Date().toISOString(), 'none', '')
+      if (!cache.has(notificationId))
+        cache.set(notificationId, { priority: 'none', note: '' })
     }
     else {
       this.stmtDeletePin.run(notificationId)
-      this.cachedPinnedIds?.delete(notificationId)
+      cache.delete(notificationId)
     }
+  }
+
+  setPinMeta(notificationId: string, patch: PinMetaPatch): PinMeta {
+    const cache = this.ensurePinsCache()
+    const current = cache.get(notificationId) ?? { priority: 'none', note: '' }
+    const next: PinMeta = {
+      priority: patch.priority !== undefined
+        ? normalizePinPriority(patch.priority)
+        : current.priority,
+      note: patch.note !== undefined
+        ? normalizePinNote(patch.note)
+        : current.note,
+    }
+    this.stmtUpsertPinMeta.run(notificationId, new Date().toISOString(), next.priority, next.note)
+    cache.set(notificationId, next)
+    return { ...next }
+  }
+
+  removePins(notificationIds: string[]): void {
+    if (notificationIds.length === 0)
+      return
+    const cache = this.ensurePinsCache()
+    this.runInTransaction(() => {
+      for (const id of notificationIds) {
+        this.stmtDeletePin.run(id)
+        cache.delete(id)
+      }
+    })
   }
 
   getNotification(id: string): NotificationItem | null {
@@ -411,8 +487,7 @@ export class AppDatabase {
       return null
     try {
       const parsed = JSON.parse(row.payload) as NotificationItem
-      parsed.pinned = this.getPinnedIds().has(parsed.id)
-      return parsed
+      return applyPinMeta(parsed, this.ensurePinsCache().get(parsed.id))
     }
     catch {
       return null
@@ -424,14 +499,13 @@ export class AppDatabase {
   }
 
   getNotifications(): NotificationItem[] {
-    const pinnedIds = this.getPinnedIds()
+    const pins = this.ensurePinsCache()
     const rows = this.stmtGetNotifications.all() as Array<{ payload: string }>
     const items: NotificationItem[] = []
     for (const row of rows) {
       try {
         const parsed = JSON.parse(row.payload) as NotificationItem
-        parsed.pinned = pinnedIds.has(parsed.id)
-        items.push(parsed)
+        items.push(applyPinMeta(parsed, pins.get(parsed.id)))
       }
       catch {
         // skip corrupted row

@@ -4350,4 +4350,84 @@ describe('syncService', () => {
       expect(db.getDismissedNotificationIds().get(id)?.apiConfirmed).toBe(true)
     expect(db.getDismissedNotificationIds().get('b2')?.updatedAt).toBe('2026-12-22T10:02:00.000Z')
   })
+
+  it('preserves pin priority and note across sync for closed/merged threads and clears metadata only on explicit unpin/done/unsubscribe', async () => {
+    const db = makeDb()
+    db.saveSettings({
+      ...db.getSettings(),
+      autoDismissEnabled: true,
+      dryRun: false,
+    })
+
+    const item: NotificationItem = {
+      id: 'pinned-closed-1',
+      repoOwner: 'antfu',
+      repoName: 'inbox',
+      repoFullName: 'antfu/inbox',
+      title: 'Merged PR with user note',
+      reason: 'subscribed',
+      unread: false,
+      subjectKind: 'pull_request',
+      subjectNumber: 99,
+      subjectUrl: 'https://github.com/antfu/inbox/pull/99',
+      updatedAt: '2026-12-25T10:00:00.000Z',
+      pinned: false,
+    }
+    db.replaceNotifications([item])
+    db.setEnrichment(getEnrichmentCacheKey(item)!, {
+      state: 'merged',
+      fetchedAt: Date.now(),
+      updatedAt: item.updatedAt,
+    })
+
+    const gateway: GitHubGateway = {
+      getViewer: vi.fn().mockResolvedValue({ login: 'antfu' }),
+      listAllNotifications: vi.fn().mockResolvedValue({
+        items: [item],
+        throttled: false,
+      }),
+      enrichThreads: vi.fn().mockResolvedValue(new Map()),
+      markRead: vi.fn().mockResolvedValue(undefined),
+      markDone: vi.fn().mockResolvedValue(undefined),
+      unsubscribe: vi.fn().mockResolvedValue(undefined),
+    }
+
+    const service = new SyncService(db, {
+      onNotifications: vi.fn(),
+      onDismissed: vi.fn(),
+      onSyncStatus: vi.fn(),
+      onUnreadCount: vi.fn(),
+    }, { mutationPacingMs: 0 })
+    service.setGateway(gateway)
+    service.stopPolling()
+
+    // setPinMeta auto-pins with priority and note
+    service.setPinMeta('pinned-closed-1', {
+      priority: 'high',
+      note: 'Do not lose this follow-up note',
+    })
+
+    // Syncing a merged pinned PR must NOT auto-dismiss or erase its note
+    await service.sync(true)
+    expect(gateway.markDone).not.toHaveBeenCalled()
+    const afterSync = db.getNotification('pinned-closed-1')
+    expect(afterSync?.pinned).toBe(true)
+    expect(afterSync?.pinPriority).toBe('high')
+    expect(afterSync?.pinNote).toBe('Do not lose this follow-up note')
+
+    // Explicit markDone removes the pin and its metadata
+    await service.markDone('pinned-closed-1')
+    expect(db.getPinMeta('pinned-closed-1')).toBeNull()
+    expect(db.getPinnedIds().has('pinned-closed-1')).toBe(false)
+
+    // Explicit unsubscribe also removes pin metadata
+    db.replaceNotifications([item])
+    service.setPinMeta('pinned-closed-1', {
+      priority: 'low',
+      note: 'Muted later',
+    })
+    await service.unsubscribe('pinned-closed-1')
+    expect(db.getPinMeta('pinned-closed-1')).toBeNull()
+    expect(db.getPinnedIds().has('pinned-closed-1')).toBe(false)
+  })
 })

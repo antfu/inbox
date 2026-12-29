@@ -11,6 +11,7 @@ import {
   matchesSubjectType,
   resolveRepoAvatarUrl,
   sortNotificationsByDate,
+  sortPinnedNotifications,
   splitRepoFullName,
 } from './filter'
 
@@ -432,5 +433,65 @@ describe('filter & grouping helpers', () => {
     expect(splitRepoFullName('/unocss')).toBeNull()
     expect(splitRepoFullName('antfu/')).toBeNull()
     expect(splitRepoFullName('')).toBeNull()
+  })
+
+  it('sorts pinned notifications by priority (high > medium > low > none) with recency tie-break', () => {
+    const base = sampleItems[0]
+    const items: NotificationItem[] = [
+      {
+        ...base,
+        id: 'none-new',
+        updatedAt: '2026-12-25T12:00:00.000Z',
+        pinned: true,
+      },
+      {
+        ...base,
+        id: 'low-old',
+        updatedAt: '2026-12-22T12:00:00.000Z',
+        pinned: true,
+        pinPriority: 'low',
+      },
+      {
+        ...base,
+        id: 'high-old',
+        updatedAt: '2026-12-21T12:00:00.000Z',
+        pinned: true,
+        pinPriority: 'high',
+      },
+      {
+        ...base,
+        id: 'med-item',
+        updatedAt: '2026-12-24T12:00:00.000Z',
+        pinned: true,
+        pinPriority: 'medium',
+        pinNote: 'Check compatibility',
+      },
+      {
+        ...base,
+        id: 'high-new',
+        updatedAt: '2026-12-23T12:00:00.000Z',
+        pinned: true,
+        pinPriority: 'high',
+      },
+      {
+        ...base,
+        id: 'none-explicit',
+        updatedAt: '2026-12-20T12:00:00.000Z',
+        pinned: true,
+        pinPriority: 'none',
+      },
+    ]
+
+    expect(sortPinnedNotifications(items).map(i => i.id)).toEqual([
+      'high-new',
+      'high-old',
+      'med-item',
+      'low-old',
+      'none-new',
+      'none-explicit',
+    ])
+
+    // Private pin notes are searchable in filterNotifications
+    expect(filterNotifications(items, 'pinned', 'compatibility').map(i => i.id)).toEqual(['med-item'])
   })
 })

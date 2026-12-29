@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NotificationCategory, NotificationItem, RepoGroup } from '../shared/types'
+import type { NotificationCategory, NotificationItem, PinMetaPatch, RepoGroup } from '../shared/types'
 import type { SettingsSection } from './components/SettingsModal.vue'
 import type { UnsubscribeConfirmTarget } from './components/UnsubscribeConfirmModal.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
@@ -10,6 +10,7 @@ import BrowserToolbar from './components/BrowserToolbar.vue'
 import DismissedList from './components/DismissedList.vue'
 import DryRunBanner from './components/DryRunBanner.vue'
 import NotificationList from './components/NotificationList.vue'
+import PinNoteBar from './components/PinNoteBar.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import SidebarHeader from './components/SidebarHeader.vue'
 import UnsubscribeConfirmModal from './components/UnsubscribeConfirmModal.vue'
@@ -72,6 +73,7 @@ const {
   unsubscribe,
   unsubscribeRepo,
   togglePin,
+  setPinMeta,
   syncNow,
   enrichVisibleItems,
   updateSettings,
@@ -119,6 +121,7 @@ const dryRunMatchedCount = computed(() => {
 })
 
 const headerRef = useTemplateRef<InstanceType<typeof SidebarHeader>>('headerRef')
+const pinNoteBarRef = useTemplateRef<InstanceType<typeof PinNoteBar>>('pinNoteBarRef')
 const viewportRef = useTemplateRef<HTMLDivElement>('viewportRef')
 
 const isModalOpen = computed(() => {
@@ -240,6 +243,8 @@ function onItemContextMenu(item: NotificationItem, event: MouseEvent): void {
     id: item.id,
     url: item.subjectUrl,
     pinned: item.pinned,
+    pinPriority: item.pinPriority,
+    pinNote: item.pinNote,
     x: Math.round(event.clientX),
     y: Math.round(event.clientY),
   })
@@ -253,6 +258,24 @@ function onOpenRepo(repoFullName: string, category?: NotificationCategory): void
 function onToggleCategory(category: NotificationCategory): void {
   hideHoverPreview()
   toggleSubjectType(category)
+}
+
+async function openPinNoteEditor(id: string): Promise<void> {
+  const item = notifications.value.find(notification => notification.id === id)
+  if (!item)
+    return
+  if (!item.pinned)
+    await setPinMeta(item.id, {})
+  if (selectedId.value !== item.id)
+    await selectNotification(item, { openExternal: false })
+  await nextTick()
+  pinNoteBarRef.value?.focusNote()
+}
+
+function onUpdatePinMeta(id: string, patch: PinMetaPatch): void {
+  const target = notifications.value.find(notification => notification.id === id)
+  if (target?.pinned)
+    void setPinMeta(id, patch)
 }
 
 function onRepoContextMenu(group: RepoGroup, event: MouseEvent): void {
@@ -314,7 +337,11 @@ useKeyboard({
   },
 })
 
-watch([shouldShowBrowserView, sidebarWidth], () => {
+watch([
+  shouldShowBrowserView,
+  sidebarWidth,
+  () => Boolean(selectedNotification.value?.pinned),
+], () => {
   void nextTick(syncBrowserBounds)
 })
 
@@ -356,6 +383,12 @@ onMounted(() => {
           break
         case 'toggle-pin':
           void togglePin(action.id)
+          break
+        case 'set-pin-priority':
+          void setPinMeta(action.id, { priority: action.priority })
+          break
+        case 'edit-pin-note':
+          void openPinNoteEditor(action.id)
           break
         case 'unsubscribe':
           requestUnsubscribe(action.id)
@@ -462,6 +495,7 @@ onBeforeUnmount(() => {
         @mark-repo-done="hideHoverPreview(); markRepoDone($event)"
         @unsubscribe="hideHoverPreview(); requestUnsubscribe($event)"
         @toggle-pin="hideHoverPreview(); togglePin($event)"
+        @edit-pin-note="hideHoverPreview(); openPinNoteEditor($event.id)"
         @item-context-menu="onItemContextMenu"
         @repo-context-menu="onRepoContextMenu"
         @enrich-visible="enrichVisibleItems"
@@ -507,6 +541,13 @@ onBeforeUnmount(() => {
         @unsubscribe="requestUnsubscribe"
         @toggle-pin="togglePin"
         @close="onCloseBrowserPage"
+      />
+
+      <PinNoteBar
+        v-if="selectedNotification?.pinned"
+        ref="pinNoteBarRef"
+        :item="selectedNotification"
+        @update-pin-meta="onUpdatePinMeta"
       />
 
       <div ref="viewportRef" class="flex-1 relative overflow-hidden">

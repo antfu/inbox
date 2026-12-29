@@ -1,7 +1,8 @@
-import type { DismissedEntry, NotificationItem, OpenNotificationsIn } from '../shared/types'
+import type { DismissedEntry, NotificationItem, OpenNotificationsIn, PinPriority } from '../shared/types'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AppDatabase, applySettingsPatch } from './database'
 
@@ -551,5 +552,105 @@ describe('appDatabase', () => {
 
     db.saveSettings({ ...withChrome, fallbackBrowser: '' })
     expect(db.getSettings().fallbackBrowser).toBeNull()
+  })
+
+  it('migrates legacy 2-column pins tables without losing existing pins', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inbox-pins-migration-'))
+    tempDirs.push(dir)
+    const dbPath = join(dir, 'legacy.sqlite')
+
+    const legacy = new DatabaseSync(dbPath)
+    legacy.exec(`
+      CREATE TABLE pins (
+        notification_id TEXT PRIMARY KEY,
+        pinned_at TEXT NOT NULL
+      );
+      INSERT INTO pins (notification_id, pinned_at) VALUES ('legacy-1', '2026-12-20T00:00:00.000Z');
+    `)
+    legacy.close()
+
+    const db = new AppDatabase(dbPath)
+    databases.push(db)
+
+    expect(db.getPinnedIds().has('legacy-1')).toBe(true)
+    expect(db.getPinMeta('legacy-1')).toEqual({
+      priority: 'none',
+      note: '',
+    })
+
+    const updated = db.setPinMeta('legacy-1', {
+      priority: 'high',
+      note: 'Review before release',
+    })
+    expect(updated).toEqual({
+      priority: 'high',
+      note: 'Review before release',
+    })
+    expect(db.getPinMeta('legacy-1')).toEqual({
+      priority: 'high',
+      note: 'Review before release',
+    })
+  })
+
+  it('stores, normalizes, hydrates, and cleans up pin priorities and notes', () => {
+    const db = createDb()
+    const item: NotificationItem = {
+      id: 'pin-item-1',
+      repoOwner: 'antfu',
+      repoName: 'inbox',
+      repoFullName: 'antfu/inbox',
+      title: 'Important PR',
+      reason: 'review_requested',
+      unread: true,
+      subjectKind: 'pull_request',
+      subjectNumber: 15,
+      subjectUrl: 'https://github.com/antfu/inbox/pull/15',
+      updatedAt: '2026-12-25T10:00:00.000Z',
+      pinned: false,
+    }
+    db.replaceNotifications([item])
+
+    // setPinMeta auto-pins and normalizes invalid priority + whitespace/CRLF in note
+    const created = db.setPinMeta('pin-item-1', {
+      priority: 'urgent' as PinPriority,
+      note: '  Check API\r\ncompatibility  ',
+    })
+    expect(created).toEqual({
+      priority: 'none',
+      note: 'Check API\ncompatibility',
+    })
+
+    // Updating priority preserves existing note and hydrates onto loaded notifications
+    db.setPinMeta('pin-item-1', { priority: 'high' })
+    const loaded = db.getNotification('pin-item-1')
+    expect(loaded?.pinned).toBe(true)
+    expect(loaded?.pinPriority).toBe('high')
+    expect(loaded?.pinNote).toBe('Check API\ncompatibility')
+    expect(db.getNotifications()[0]?.pinPriority).toBe('high')
+    expect(db.getNotifications()[0]?.pinNote).toBe('Check API\ncompatibility')
+
+    // Re-asserting setPinned(id, true) keeps existing priority & note intact
+    db.setPinned('pin-item-1', true)
+    expect(db.getPinMeta('pin-item-1')).toEqual({
+      priority: 'high',
+      note: 'Check API\ncompatibility',
+    })
+
+    // Unpinning removes priority & note completely
+    db.setPinned('pin-item-1', false)
+    expect(db.getPinMeta('pin-item-1')).toBeNull()
+    const afterUnpin = db.getNotification('pin-item-1')
+    expect(afterUnpin?.pinned).toBe(false)
+    expect(afterUnpin?.pinPriority).toBeUndefined()
+    expect(afterUnpin?.pinNote).toBeUndefined()
+
+    // removePins clears metadata in batch (used on markDone/unsubscribe)
+    db.setPinMeta('pin-item-1', {
+      priority: 'medium',
+      note: 'Waiting for repro',
+    })
+    db.removePins(['pin-item-1'])
+    expect(db.getPinMeta('pin-item-1')).toBeNull()
+    expect(db.getPinnedIds().has('pin-item-1')).toBe(false)
   })
 })

@@ -118,6 +118,81 @@ describe('createItemContextMenuTemplate', () => {
     expect(openExternal).not.toHaveBeenCalled()
     expect(copyUrl).not.toHaveBeenCalled()
   })
+
+  it('includes Set Priority radio submenu and Edit/Add Note action for pinned items', () => {
+    const setPinPriority = vi.fn()
+    const editPinNote = vi.fn()
+    const template = createItemContextMenuTemplate({
+      id: 'notif-pin',
+      url: 'https://github.com/antfu/inbox/pull/15',
+      pinned: true,
+      pinPriority: 'medium',
+      pinNote: 'Check compatibility',
+      x: 10,
+      y: 20,
+    }, {
+      markDone: vi.fn(),
+      togglePin: vi.fn(),
+      setPinPriority,
+      editPinNote,
+      unsubscribe: vi.fn(),
+      openExternal: vi.fn(),
+      copyUrl: vi.fn(),
+    })
+
+    const priorityMenu = template.find(item => item.label === 'Set Priority')
+    expect(priorityMenu).toBeDefined()
+    const submenu = priorityMenu!.submenu as MenuItemConstructorOptions[]
+    expect(submenu.map(item => ({ label: item.label, checked: item.checked }))).toEqual([
+      { label: 'High', checked: false },
+      { label: 'Medium', checked: true },
+      { label: 'Low', checked: false },
+      { label: 'None', checked: false },
+    ])
+
+    triggerClick(submenu.find(item => item.label === 'High'))
+    expect(setPinPriority).toHaveBeenCalledWith('notif-pin', 'high')
+
+    const editNoteItem = template.find(item => item.label === 'Edit Note…')
+    expect(editNoteItem).toBeDefined()
+    triggerClick(editNoteItem)
+    expect(editPinNote).toHaveBeenCalledWith('notif-pin')
+
+    const noNoteTemplate = createItemContextMenuTemplate({
+      id: 'notif-pin-2',
+      url: 'https://github.com/antfu/inbox/pull/16',
+      pinned: true,
+      x: 0,
+      y: 0,
+    }, {
+      markDone: vi.fn(),
+      togglePin: vi.fn(),
+      setPinPriority,
+      editPinNote,
+      unsubscribe: vi.fn(),
+      openExternal: vi.fn(),
+      copyUrl: vi.fn(),
+    })
+    expect(noNoteTemplate.some(item => item.label === 'Add Note…')).toBe(true)
+
+    const unpinnedTemplate = createItemContextMenuTemplate({
+      id: 'notif-unpinned',
+      url: 'https://github.com/antfu/inbox/pull/17',
+      pinned: false,
+      x: 0,
+      y: 0,
+    }, {
+      markDone: vi.fn(),
+      togglePin: vi.fn(),
+      setPinPriority,
+      editPinNote,
+      unsubscribe: vi.fn(),
+      openExternal: vi.fn(),
+      copyUrl: vi.fn(),
+    })
+    expect(unpinnedTemplate.some(item => item.label === 'Set Priority')).toBe(false)
+    expect(unpinnedTemplate.some(item => item.label === 'Add Note…')).toBe(false)
+  })
 })
 
 describe('createRepoContextMenuTemplate', () => {
