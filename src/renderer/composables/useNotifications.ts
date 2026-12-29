@@ -115,6 +115,8 @@ export function useNotifications() {
   const subjectType = shallowRef<SubjectTypeFilter>('all')
   const searchQuery = shallowRef('')
   const selectedId = shallowRef<string | null>(null)
+  const multiSelectedIds = shallowRef<ReadonlySet<string>>(new Set())
+  const multiSelectAnchorId = shallowRef<string | null>(null)
   const selectedDismissedEntry = shallowRef<DismissedEntry | null>(null)
   const selectedBrowserRepo = shallowRef<string | null>(null)
   const selectedRepo = shallowRef<string | null>(null)
@@ -429,14 +431,40 @@ export function useNotifications() {
     return null
   })
 
+  function clearMultiSelect(): void {
+    if (multiSelectedIds.value.size > 0)
+      multiSelectedIds.value = new Set()
+    multiSelectAnchorId.value = null
+  }
+
   watch(activeTab, (tab) => {
+    clearMultiSelect()
     if (tab !== 'repos')
       selectedRepo.value = null
   })
 
   watch(selectedRepo, (repo) => {
+    clearMultiSelect()
     if (!repo)
       clearProtectedItemIds()
+  })
+
+  watch(visibleItems, (items) => {
+    if (multiSelectedIds.value.size === 0)
+      return
+    const visibleSet = new Set(items.map(item => item.id))
+    let changed = false
+    const next = new Set<string>()
+    for (const id of multiSelectedIds.value) {
+      if (visibleSet.has(id))
+        next.add(id)
+      else
+        changed = true
+    }
+    if (changed)
+      multiSelectedIds.value = next
+    if (next.size === 0 || (multiSelectAnchorId.value && !visibleSet.has(multiSelectAnchorId.value)))
+      multiSelectAnchorId.value = null
   })
 
   watch([activeTab, subjectType], () => {
@@ -515,6 +543,7 @@ export function useNotifications() {
   }
 
   function selectTab(tab: FilterTab): void {
+    clearMultiSelect()
     if (tab === 'repos' && activeTab.value === 'repos' && selectedRepo.value) {
       closeRepo()
       return
@@ -527,6 +556,7 @@ export function useNotifications() {
   }
 
   function openRepo(repoFullName: string, category?: NotificationCategory): void {
+    clearMultiSelect()
     if (selectedNotification.value && selectedNotification.value.repoFullName !== repoFullName)
       triggerRefreshItem(leaveTracker.leaveCurrent())
     focusedRepo.value = repoFullName
@@ -551,6 +581,7 @@ export function useNotifications() {
   }
 
   function closeRepo(): void {
+    clearMultiSelect()
     triggerRefreshItem(leaveTracker.leaveCurrent())
     if (selectedRepo.value)
       focusedRepo.value = selectedRepo.value
@@ -605,6 +636,7 @@ export function useNotifications() {
     item: NotificationItem,
     options: { openExternal?: boolean } = {},
   ): Promise<void> {
+    clearMultiSelect()
     const useSystemBrowser = settings.value.openNotificationsIn === 'system'
     triggerRefreshItem(useSystemBrowser
       ? leaveTracker.leaveCurrent()
@@ -691,6 +723,124 @@ export function useNotifications() {
     }
   }
 
+  function toggleMultiSelect(item: NotificationItem): void {
+    const list = visibleItems.value
+    if (!list.some(entry => entry.id === item.id))
+      return
+
+    const current = multiSelectedIds.value
+    if (current.size === 0) {
+      const next = new Set<string>()
+      const activeId = selectedId.value
+      if (activeId && activeId !== item.id && list.some(entry => entry.id === activeId))
+        next.add(activeId)
+      next.add(item.id)
+      multiSelectedIds.value = next
+      multiSelectAnchorId.value = item.id
+      return
+    }
+
+    const next = new Set(current)
+    if (next.has(item.id)) {
+      next.delete(item.id)
+      if (next.size === 0) {
+        multiSelectAnchorId.value = null
+      }
+      else if (multiSelectAnchorId.value === item.id) {
+        let lastId: string | null = null
+        for (const id of next)
+          lastId = id
+        multiSelectAnchorId.value = lastId
+      }
+    }
+    else {
+      next.add(item.id)
+      multiSelectAnchorId.value = item.id
+    }
+    multiSelectedIds.value = next
+  }
+
+  function selectMultiRange(item: NotificationItem, additive = false): void {
+    const list = visibleItems.value
+    const targetIndex = list.findIndex(entry => entry.id === item.id)
+    if (targetIndex === -1)
+      return
+
+    const anchorId = multiSelectAnchorId.value ?? selectedId.value
+    const anchorIndex = anchorId
+      ? list.findIndex(entry => entry.id === anchorId)
+      : -1
+
+    if (anchorIndex === -1) {
+      const next = additive
+        ? new Set(multiSelectedIds.value)
+        : new Set<string>()
+      next.add(item.id)
+      multiSelectedIds.value = next
+      multiSelectAnchorId.value = item.id
+      return
+    }
+
+    const start = Math.min(anchorIndex, targetIndex)
+    const end = Math.max(anchorIndex, targetIndex)
+    const next = additive
+      ? new Set(multiSelectedIds.value)
+      : new Set<string>()
+    for (let i = start; i <= end; i++)
+      next.add(list[i].id)
+    multiSelectedIds.value = next
+    multiSelectAnchorId.value = anchorId
+  }
+
+  function selectAllVisible(): void {
+    const list = visibleItems.value
+    if (list.length === 0) {
+      clearMultiSelect()
+      return
+    }
+    multiSelectedIds.value = new Set(list.map(item => item.id))
+    if (!multiSelectAnchorId.value || !list.some(item => item.id === multiSelectAnchorId.value))
+      multiSelectAnchorId.value = list[0].id
+  }
+
+  async function persistMarkManyDone(ids: string[]): Promise<BulkActionResult> {
+    try {
+      return await window.api.markManyDone(ids)
+    }
+    catch {
+      return { confirmed: 0, failedIds: ids }
+    }
+  }
+
+  async function markSelectedDone(): Promise<void> {
+    const selected = multiSelectedIds.value
+    if (selected.size === 0)
+      return
+
+    const ids = visibleItems.value
+      .filter(item => selected.has(item.id))
+      .map(item => item.id)
+    clearMultiSelect()
+    if (ids.length === 0)
+      return
+
+    leaveTracker.cancelItems(ids)
+    const idSet = new Set(ids)
+    const clearingSelected = selectedId.value !== null && idSet.has(selectedId.value)
+    rawNotifications.value = rawNotifications.value.filter(n => !idSet.has(n.id))
+    if (selectedRepo.value)
+      clearSelectedRepoIfEmpty(selectedRepo.value)
+
+    if (clearingSelected) {
+      selectedId.value = null
+      await clearBrowserPaneIfOpen()
+    }
+
+    const result = await persistMarkManyDone(ids)
+    if (!disposed)
+      showBulkMarkDoneToast(result)
+  }
+
   async function markDone(id: string, advance = true): Promise<void> {
     await removeAndAdvance(id, advance, targetId => window.api.markDone(targetId))
   }
@@ -708,13 +858,7 @@ export function useNotifications() {
     rawNotifications.value = rawNotifications.value.filter(n => !idSet.has(n.id))
     clearSelectedRepoIfEmpty(repoFullName)
 
-    let result: BulkActionResult
-    try {
-      result = await window.api.markManyDone(ids)
-    }
-    catch {
-      result = { confirmed: 0, failedIds: ids }
-    }
+    const result = await persistMarkManyDone(ids)
 
     if (clearingSelected)
       selectedId.value = null
@@ -730,13 +874,7 @@ export function useNotifications() {
       return
     actionToast.value = { ...current, retrying: true }
 
-    let result: BulkActionResult
-    try {
-      result = await window.api.markManyDone(failedIds)
-    }
-    catch {
-      result = { confirmed: 0, failedIds }
-    }
+    const result = await persistMarkManyDone(failedIds)
 
     if (!disposed)
       showBulkMarkDoneToast(result)
@@ -953,6 +1091,7 @@ export function useNotifications() {
     if (typeof window.api.onExternalGitHubUrlOpened === 'function') {
       unsubscribers.push(
         window.api.onExternalGitHubUrlOpened((url) => {
+          clearMultiSelect()
           triggerRefreshItem(leaveTracker.leaveCurrent())
           selectedId.value = null
           selectedDismissedEntry.value = null
@@ -1021,6 +1160,7 @@ export function useNotifications() {
     subjectType,
     searchQuery,
     selectedId,
+    multiSelectedIds,
     selectedNotification,
     canMarkDoneChord,
     activeBrowserTarget,
@@ -1042,8 +1182,13 @@ export function useNotifications() {
     closeRepo,
     closeBrowserPage,
     selectNotification,
+    toggleMultiSelect,
+    selectMultiRange,
+    selectAllVisible,
+    clearMultiSelect,
     openDismissedEntry,
     markDone,
+    markSelectedDone,
     markRepoDone,
     unsubscribe,
     unsubscribeRepo,

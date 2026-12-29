@@ -23,6 +23,7 @@ interface Props {
   activeRepoGroup: RepoGroup | null
   highlightedRepo: string | null
   selectedId: string | null
+  multiSelectedIds: ReadonlySet<string>
   subjectType: SubjectTypeFilter
   settings: AppSettings
   resolvedTheme: 'light' | 'dark'
@@ -33,6 +34,11 @@ interface Props {
 
 interface Emits {
   (e: 'select', item: NotificationItem): void
+  (e: 'toggleSelect', item: NotificationItem): void
+  (e: 'rangeSelect', item: NotificationItem, additive: boolean): void
+  (e: 'selectAllVisible'): void
+  (e: 'clearMultiSelect'): void
+  (e: 'markSelectedDone'): void
   (e: 'openRepo', repoFullName: string, category?: NotificationCategory): void
   (e: 'toggleCategory', category: NotificationCategory): void
   (e: 'openRepoHomepage', repoFullName: string): void
@@ -68,6 +74,13 @@ const activeListItems = computed<NotificationItem[]>(() => {
   if (!props.grouped)
     return props.items
   return []
+})
+
+const multiSelectedCount = computed(() => props.multiSelectedIds.size)
+const multiSelectActive = computed(() => multiSelectedCount.value > 0)
+const allVisibleSelected = computed(() => {
+  return activeListItems.value.length > 0
+    && activeListItems.value.every(item => props.multiSelectedIds.has(item.id))
 })
 
 const {
@@ -188,6 +201,48 @@ onBeforeUnmount(() => {
 <template>
   <div class="@container flex flex-1 flex-col min-h-0 overflow-hidden">
     <div
+      v-if="multiSelectActive && activeListItems.length > 0"
+      role="region"
+      aria-label="Selection actions"
+      class="px-3 py-1.5 border-b border-sky-500/25 bg-sky-500/8 flex shrink-0 gap-2 items-center justify-between dark:bg-sky-500/12"
+    >
+      <span class="text-[11.5px] text-sky-900 font-medium truncate tabular-nums dark:text-sky-200">
+        {{ multiSelectedCount }} selected
+      </span>
+
+      <div class="flex shrink-0 gap-1 items-center">
+        <button
+          type="button"
+          class="text-[11px] text-neutral-700 font-medium px-1.5 py-0.75 border-0 rounded bg-transparent cursor-pointer transition-colors dark:text-neutral-200 focus-visible:outline-none hover:bg-neutral-200/70 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:bg-neutral-800/80"
+          @click="allVisibleSelected ? emit('clearMultiSelect') : emit('selectAllVisible')"
+        >
+          {{ allVisibleSelected ? 'Deselect all' : 'Select all' }}
+        </button>
+
+        <button
+          type="button"
+          class="text-[11px] text-emerald-900 font-medium px-2 py-0.75 border border-emerald-600/30 rounded bg-emerald-500/15 inline-flex gap-1 cursor-pointer transition-colors items-center dark:text-emerald-200 focus-visible:outline-none dark:bg-emerald-500/20 hover:bg-emerald-500/25 focus-visible:ring-2 focus-visible:ring-sky-500/70 dark:hover:bg-emerald-500/30"
+          :title="`Mark ${multiSelectedCount} selected done (x)`"
+          @click="emit('markSelectedDone')"
+        >
+          <span class="i-lucide-check-check text-xs shrink-0" aria-hidden="true" />
+          <span class="hidden @[320px]:inline">Mark done</span>
+          <span class="@[320px]:hidden">Done</span>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn p-1!"
+          title="Clear selection (Esc)"
+          aria-label="Clear selection"
+          @click="emit('clearMultiSelect')"
+        >
+          <span class="i-lucide-x text-xs" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+
+    <div
       ref="scrollRef"
       class="flex-1 min-h-0 [scrollbar-gutter:stable] overflow-y-auto"
       @scroll.passive="handleScroll"
@@ -285,10 +340,14 @@ onBeforeUnmount(() => {
             :ref="(el) => bindRowRef(item.id, el)"
             :item="item"
             :selected="selectedId === item.id"
+            :multi-selected="multiSelectedIds.has(item.id)"
+            :multi-select-active="multiSelectActive"
             :settings="settings"
             :resolved-theme="resolvedTheme"
             hide-repo
             @select="emit('select', $event)"
+            @toggle-select="emit('toggleSelect', $event)"
+            @range-select="(target, additive) => emit('rangeSelect', target, additive)"
             @mark-done="emit('markDone', $event)"
             @unsubscribe="emit('unsubscribe', $event)"
             @toggle-pin="emit('togglePin', $event)"
@@ -334,9 +393,13 @@ onBeforeUnmount(() => {
           :ref="(el) => bindRowRef(item.id, el)"
           :item="item"
           :selected="selectedId === item.id"
+          :multi-selected="multiSelectedIds.has(item.id)"
+          :multi-select-active="multiSelectActive"
           :settings="settings"
           :resolved-theme="resolvedTheme"
           @select="emit('select', $event)"
+          @toggle-select="emit('toggleSelect', $event)"
+          @range-select="(target, additive) => emit('rangeSelect', target, additive)"
           @mark-done="emit('markDone', $event)"
           @unsubscribe="emit('unsubscribe', $event)"
           @toggle-pin="emit('togglePin', $event)"

@@ -8,7 +8,7 @@ import type {
   SyncStatus,
 } from '../../shared/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createRenderer, defineComponent, h } from 'vue'
+import { createRenderer, defineComponent, h, nextTick } from 'vue'
 import { DEFAULT_SETTINGS } from '../../shared/constants'
 import { createInitialUpdateState } from '../../shared/update'
 import { useNotifications } from './useNotifications'
@@ -471,5 +471,180 @@ describe('useNotifications action feedback toasts', () => {
       expect(state.actionToast.value?.message).toBe('Marked 2 notifications as done')
       expect(state.actionToast.value?.action).toBeUndefined()
     })
+  })
+})
+
+describe('useNotifications multi-select', () => {
+  it('toggles items via Cmd/Ctrl-click without navigating or marking read, and includes visible active selection', async () => {
+    const first = makeItem('1')
+    const second = makeItem('2')
+    const third = makeItem('3')
+    const { state, api } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications: [first, second, third],
+    })
+
+    await state.selectNotification(first)
+    api.openUrlInPane.mockClear()
+    api.markRead.mockClear()
+
+    // First Cmd/Ctrl-click on another row includes the currently visible selectedId
+    state.toggleMultiSelect(third)
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['1', '3'])
+    expect(api.openUrlInPane).not.toHaveBeenCalled()
+    expect(api.openExternalUrl).not.toHaveBeenCalled()
+    expect(api.markRead).not.toHaveBeenCalled()
+
+    // Toggling an already selected item removes it
+    state.toggleMultiSelect(first)
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['3'])
+
+    // Normal click clears multi-select and opens the clicked item
+    await state.selectNotification(second)
+    expect(state.multiSelectedIds.value.size).toBe(0)
+    expect(state.selectedId.value).toBe('2')
+    expect(api.openUrlInPane).toHaveBeenCalledWith(second.subjectUrl)
+  })
+
+  it('supports Shift-click forward, reverse, and additive range selection from anchor without browser navigation', async () => {
+    const items = [
+      makeItem('1'),
+      makeItem('2'),
+      makeItem('3'),
+      makeItem('4'),
+      makeItem('5'),
+    ]
+    const { state, api } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications: items,
+    })
+
+    // Without any active selection or anchor, Shift-click selects the clicked item and anchors on it
+    state.selectMultiRange(items[2])
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['3'])
+
+    // Forward range from anchor (index 2 -> 4)
+    state.selectMultiRange(items[4])
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['3', '4', '5'])
+
+    // Reverse range keeps original anchor (index 2 -> 0)
+    state.selectMultiRange(items[0])
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['1', '2', '3'])
+
+    // Additive range adds to existing selection
+    state.toggleMultiSelect(items[4])
+    state.selectMultiRange(items[3], true)
+    expect(Array.from(state.multiSelectedIds.value).sort()).toEqual(['1', '2', '3', '4', '5'])
+
+    expect(api.openUrlInPane).not.toHaveBeenCalled()
+    expect(api.openExternalUrl).not.toHaveBeenCalled()
+    expect(api.markRead).not.toHaveBeenCalled()
+  })
+
+  it('selects all visible items, marks selected done with toast/retry feedback, and closes stale browser page', async () => {
+    const items = [
+      makeItem('1', { title: 'PR one' }),
+      makeItem('2', { title: 'PR two' }),
+      makeItem('3', { title: 'PR three' }),
+    ]
+    const { state, api } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications: items,
+      browserUrl: items[0].subjectUrl,
+    })
+
+    await state.selectNotification(items[0])
+    api.closeBrowserPage.mockClear()
+
+    // Multi-select #2 and #3 (NOT currently viewed #1): browser page stays open, partial failure shows Retry toast
+    state.toggleMultiSelect(items[1])
+    state.toggleMultiSelect(items[0])
+    state.toggleMultiSelect(items[2])
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['2', '3'])
+
+    api.markManyDone
+      .mockResolvedValueOnce({
+        confirmed: 1,
+        failedIds: ['3'],
+      })
+      .mockResolvedValueOnce({ confirmed: 1, failedIds: [] })
+
+    await state.markSelectedDone()
+    expect(api.markManyDone).toHaveBeenNthCalledWith(1, ['2', '3'])
+    expect(state.multiSelectedIds.value.size).toBe(0)
+    expect(state.visibleItems.value.map(item => item.id)).toEqual(['1'])
+    expect(state.selectedId.value).toBe('1')
+    expect(api.closeBrowserPage).not.toHaveBeenCalled()
+    expect(state.actionToast.value?.kind).toBe('warning')
+    expect(state.actionToast.value?.message).toBe('Marked 1 done, 1 failed')
+    expect(state.actionToast.value?.action).toEqual({ label: 'Retry', type: 'retry-mark-done' })
+    expect(state.actionToast.value?.failedIds).toEqual(['3'])
+
+    state.runActionToastAction()
+    await vi.waitFor(() => {
+      expect(api.markManyDone).toHaveBeenNthCalledWith(2, ['3'])
+      expect(state.actionToast.value?.kind).toBe('info')
+      expect(state.actionToast.value?.message).toBe('Marked 1 notification as done')
+    })
+
+    // Now select remaining visible item (#1, currently viewed) and mark done -> closes browser pane & shows toast
+    state.selectAllVisible()
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['1'])
+
+    await state.markSelectedDone()
+    expect(api.markManyDone).toHaveBeenLastCalledWith(['1'])
+    expect(state.visibleItems.value).toEqual([])
+    expect(state.selectedId.value).toBeNull()
+    expect(state.browserState.value.url).toBe('')
+    expect(api.closeBrowserPage).toHaveBeenCalledTimes(1)
+    expect(state.actionToast.value?.kind).toBe('info')
+    expect(state.actionToast.value?.message).toBe('Marked 1 notification as done')
+  })
+
+  it('prunes multi-selection when items leave the visible list and clears on tab, repo, or external URL changes', async () => {
+    const items = [
+      makeItem('1', { subjectKind: 'pull_request', title: 'Alpha PR' }),
+      makeItem('2', { subjectKind: 'issue', title: 'Beta issue' }),
+      makeItem('3', { subjectKind: 'issue', title: 'Gamma issue' }),
+    ]
+    const { state, triggerExternalGitHubUrlOpened } = await mountNotifications({
+      openNotificationsIn: 'built-in',
+      notifications: items,
+    })
+
+    state.selectAllVisible()
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['1', '2', '3'])
+
+    // Filtering out PRs prunes '1' automatically
+    state.subjectType.value = 'issues'
+    await nextTick()
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['2', '3'])
+
+    // Search query further prunes '3'
+    state.searchQuery.value = 'beta'
+    await nextTick()
+    expect(Array.from(state.multiSelectedIds.value)).toEqual(['2'])
+
+    // Switching tabs clears multi-selection
+    state.selectTab('unread')
+    expect(state.multiSelectedIds.value.size).toBe(0)
+
+    // Opening and closing a repo clears multi-selection
+    state.searchQuery.value = ''
+    state.subjectType.value = 'all'
+    state.selectTab('repos')
+    state.openRepo('antfu/inbox')
+    state.selectAllVisible()
+    expect(state.multiSelectedIds.value.size).toBe(3)
+
+    state.closeRepo()
+    expect(state.multiSelectedIds.value.size).toBe(0)
+
+    // Opening an external GitHub URL clears multi-selection
+    state.selectTab('inbox')
+    state.selectAllVisible()
+    expect(state.multiSelectedIds.value.size).toBe(3)
+    triggerExternalGitHubUrlOpened('https://github.com/antfu/inbox/issues/9')
+    expect(state.multiSelectedIds.value.size).toBe(0)
   })
 })

@@ -39,6 +39,7 @@ const {
   subjectType,
   searchQuery,
   selectedId,
+  multiSelectedIds,
   selectedNotification,
   canMarkDoneChord,
   activeBrowserTarget,
@@ -60,8 +61,13 @@ const {
   closeRepo,
   closeBrowserPage,
   selectNotification,
+  toggleMultiSelect,
+  selectMultiRange,
+  selectAllVisible,
+  clearMultiSelect,
   openDismissedEntry,
   markDone,
+  markSelectedDone,
   markRepoDone,
   unsubscribe,
   unsubscribeRepo,
@@ -259,11 +265,28 @@ function onRepoContextMenu(group: RepoGroup, event: MouseEvent): void {
   })
 }
 
+function onToggleMultiSelect(item: NotificationItem): void {
+  hideHoverPreview()
+  toggleMultiSelect(item)
+}
+
+function onRangeMultiSelect(item: NotificationItem, additive: boolean): void {
+  hideHoverPreview()
+  selectMultiRange(item, additive)
+}
+
+function onMarkSelectedDone(): void {
+  hideHoverPreview()
+  void markSelectedDone()
+}
+
 const canGoBackToRepos = computed(() => activeRepoGroup.value !== null)
+const hasMultiSelection = computed(() => multiSelectedIds.value.size > 0)
 
 useKeyboard({
   items: visibleItems,
   selectedId,
+  hasMultiSelection,
   canMarkDoneChord,
   isModalOpen,
   isRepoListView,
@@ -275,6 +298,8 @@ useKeyboard({
   onFocusRepo: focusRepo,
   onOpenRepo: openRepo,
   onBackToRepos: closeRepo,
+  onClearMultiSelect: clearMultiSelect,
+  onMarkMultiSelectedDone: onMarkSelectedDone,
   onMarkDone: id => void markDone(id, true),
   onUnsubscribe: requestUnsubscribe,
   onTogglePin: id => void togglePin(id),
@@ -416,6 +441,7 @@ onBeforeUnmount(() => {
         :active-repo-group="activeRepoGroup"
         :highlighted-repo="highlightedRepo"
         :selected-id="selectedId"
+        :multi-selected-ids="multiSelectedIds"
         :subject-type="subjectType"
         :settings="settings"
         :resolved-theme="resolvedTheme"
@@ -423,6 +449,11 @@ onBeforeUnmount(() => {
         :syncing="syncStatus.syncing"
         :enriching="syncStatus.enriching"
         @select="hideHoverPreview(); selectNotification($event)"
+        @toggle-select="onToggleMultiSelect"
+        @range-select="onRangeMultiSelect"
+        @select-all-visible="selectAllVisible"
+        @clear-multi-select="clearMultiSelect"
+        @mark-selected-done="onMarkSelectedDone"
         @open-repo="onOpenRepo"
         @toggle-category="onToggleCategory"
         @open-repo-homepage="hideHoverPreview(); openRepoHomepage($event)"

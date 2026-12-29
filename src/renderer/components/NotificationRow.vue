@@ -21,6 +21,8 @@ import RepoAvatar from './RepoAvatar.vue'
 interface Props {
   item: NotificationItem
   selected: boolean
+  multiSelected?: boolean
+  multiSelectActive?: boolean
   settings: AppSettings
   resolvedTheme: 'light' | 'dark'
   hideRepo?: boolean
@@ -28,6 +30,8 @@ interface Props {
 
 interface Emits {
   (e: 'select', item: NotificationItem): void
+  (e: 'toggleSelect', item: NotificationItem): void
+  (e: 'rangeSelect', item: NotificationItem, additive: boolean): void
   (e: 'markDone', id: string): void
   (e: 'unsubscribe', id: string): void
   (e: 'togglePin', id: string): void
@@ -269,10 +273,42 @@ const hasStatusBadges = computed(() => {
 const hasMetadataRow = computed(() => hasLeftMetadata.value || hasStatusBadges.value)
 const hasLabelsRow = computed(() => visibleLabels.value.length > 0)
 
+const isHighlighted = computed(() => (
+  props.multiSelectActive
+    ? Boolean(props.multiSelected)
+    : props.selected
+))
+
+const ariaSelected = computed(() => {
+  if (!props.multiSelectActive)
+    return undefined
+  return props.multiSelected
+    ? 'true'
+    : 'false'
+})
+
 function onMouseEnter(event: MouseEvent): void {
   const el = event.currentTarget
   if (el instanceof HTMLElement)
     emit('hoverStart', props.item, el)
+}
+
+function onMouseDown(event: MouseEvent): void {
+  emit('hoverCancel')
+  if (event.shiftKey || event.metaKey || event.ctrlKey)
+    event.preventDefault()
+}
+
+function onClick(event: MouseEvent): void {
+  if (event.shiftKey) {
+    emit('rangeSelect', props.item, event.metaKey || event.ctrlKey)
+    return
+  }
+  if (event.metaKey || event.ctrlKey) {
+    emit('toggleSelect', props.item)
+    return
+  }
+  emit('select', props.item)
 }
 
 function onContextMenu(event: MouseEvent): void {
@@ -286,15 +322,16 @@ function onContextMenu(event: MouseEvent): void {
     :data-notification-id="item.id"
     tabindex="0"
     :aria-current="selected ? 'true' : undefined"
+    :aria-selected="ariaSelected"
     class="group px-4 py-2 border-b border-neutral-200/70 bg-[var(--row-bg)] flex gap-2.5 cursor-pointer transition-colors items-start relative focus-visible:outline-none dark:border-neutral-800/70 focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-inset"
-    :class="selected
+    :class="isHighlighted
       ? '[--row-bg:#e0f4fe] dark:[--row-bg:#0b2738]'
       : '[--row-bg:#fff] dark:[--row-bg:var(--colors-neutral-950)] hover:[--row-bg:var(--colors-neutral-50)] focus-within:[--row-bg:var(--colors-neutral-50)] dark:hover:[--row-bg:var(--colors-neutral-900)] dark:focus-within:[--row-bg:var(--colors-neutral-900)]'"
     @mouseenter="onMouseEnter"
     @mouseleave="emit('hoverEnd', item.id)"
-    @mousedown="emit('hoverCancel')"
+    @mousedown="onMouseDown"
     @contextmenu.prevent.stop="onContextMenu"
-    @click="emit('select', item)"
+    @click="onClick"
     @keydown.enter.self.prevent="emit('select', item)"
     @keydown.space.self.prevent="emit('select', item)"
   >
@@ -303,6 +340,24 @@ function onContextMenu(event: MouseEvent): void {
       aria-hidden="true"
       class="rounded-full bg-sky-500 w-0.75 bottom-1.5 left-0.5 top-1.5 absolute"
     />
+
+    <button
+      v-if="multiSelectActive"
+      type="button"
+      :aria-label="multiSelected ? 'Deselect notification' : 'Select notification'"
+      :aria-pressed="multiSelected"
+      class="mt-0.5 border rounded-[3.5px] flex shrink-0 h-3.5 w-3.5 cursor-pointer transition-colors items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70"
+      :class="multiSelected
+        ? 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-500'
+        : 'border-neutral-300 bg-transparent text-transparent hover:border-neutral-400 dark:border-neutral-600 dark:hover:border-neutral-500'"
+      @click.stop="emit('toggleSelect', item)"
+    >
+      <span
+        v-if="multiSelected"
+        class="i-lucide-check text-[10px]"
+        aria-hidden="true"
+      />
+    </button>
 
     <span
       class="text-sm mt-0.5 shrink-0"
@@ -320,13 +375,13 @@ function onContextMenu(event: MouseEvent): void {
           <span
             v-if="showInlineSubjectNumber"
             class="text-[11px] font-normal ml-1 whitespace-nowrap tabular-nums"
-            :class="selected ? 'text-neutral-600 dark:text-neutral-300' : 'text-neutral-500 dark:text-neutral-400'"
+            :class="isHighlighted ? 'text-neutral-600 dark:text-neutral-300' : 'text-neutral-500 dark:text-neutral-400'"
           >#{{ subjectNumber }}</span>
         </p>
 
         <span
           class="text-[11px] mt-0.5 shrink-0 tabular-nums group-focus-within:opacity-0 group-hover:opacity-0"
-          :class="selected ? 'text-neutral-600 dark:text-neutral-300' : 'text-neutral-500 dark:text-neutral-400'"
+          :class="isHighlighted ? 'text-neutral-600 dark:text-neutral-300' : 'text-neutral-500 dark:text-neutral-400'"
         >
           {{ relativeTime }}
         </span>
