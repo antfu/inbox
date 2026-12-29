@@ -263,6 +263,8 @@ onMounted(() => {
   }
   if (typeof window.api.onOpenSettings === 'function') {
     offOpenSettings = window.api.onOpenSettings(() => {
+      hideHoverPreview()
+      pendingUnsubscribe.value = null
       settingsOpen.value = true
     })
   }

@@ -5,6 +5,7 @@ import {
   createApplicationMenuTemplate,
   createContextMenuTemplate,
   matchDevToolsShortcut,
+  matchSettingsShortcut,
 } from './devtools'
 
 function makeKeyInput(overrides: Partial<DevToolsShortcutInput> = {}): DevToolsShortcutInput {
@@ -140,13 +141,137 @@ describe('matchDevToolsShortcut', () => {
   })
 })
 
+describe('matchSettingsShortcut', () => {
+  it('matches Cmd+, on macOS including IME/layout variants and rejects extra modifiers', () => {
+    expect(matchSettingsShortcut(
+      makeKeyInput({ meta: true, key: ',', code: 'Comma' }),
+      'darwin',
+    )).toBe(true)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({ meta: true, key: '，', code: 'Comma' }),
+      'darwin',
+    )).toBe(true)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({ meta: true, key: ',', code: 'KeyM' }),
+      'darwin',
+    )).toBe(true)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({ control: true, key: ',', code: 'Comma' }),
+      'darwin',
+    )).toBe(false)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({
+        meta: true,
+        shift: true,
+        key: '<',
+        code: 'Comma',
+      }),
+      'darwin',
+    )).toBe(false)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({
+        meta: true,
+        alt: true,
+        key: '≤',
+        code: 'Comma',
+      }),
+      'darwin',
+    )).toBe(false)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({
+        meta: true,
+        control: true,
+        key: ',',
+        code: 'Comma',
+      }),
+      'darwin',
+    )).toBe(false)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({ key: ',', code: 'Comma' }),
+      'darwin',
+    )).toBe(false)
+
+    expect(matchSettingsShortcut(
+      makeKeyInput({
+        type: 'keyUp',
+        meta: true,
+        key: ',',
+        code: 'Comma',
+      }),
+      'darwin',
+    )).toBe(false)
+  })
+
+  it('matches Ctrl+, on Windows and Linux and rejects Meta or extra modifiers', () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      expect(matchSettingsShortcut(
+        makeKeyInput({ control: true, key: ',', code: 'Comma' }),
+        platform,
+      )).toBe(true)
+
+      expect(matchSettingsShortcut(
+        makeKeyInput({ meta: true, key: ',', code: 'Comma' }),
+        platform,
+      )).toBe(false)
+
+      expect(matchSettingsShortcut(
+        makeKeyInput({
+          control: true,
+          shift: true,
+          key: '<',
+          code: 'Comma',
+        }),
+        platform,
+      )).toBe(false)
+
+      expect(matchSettingsShortcut(
+        makeKeyInput({
+          control: true,
+          alt: true,
+          key: ',',
+          code: 'Comma',
+        }),
+        platform,
+      )).toBe(false)
+
+      expect(matchSettingsShortcut(
+        makeKeyInput({
+          control: true,
+          meta: true,
+          key: ',',
+          code: 'Comma',
+        }),
+        platform,
+      )).toBe(false)
+
+      expect(matchSettingsShortcut(
+        makeKeyInput({ key: ',', code: 'Comma' }),
+        platform,
+      )).toBe(false)
+    }
+  })
+})
+
 describe('createApplicationMenuTemplate', () => {
-  it('builds macOS app menu with Check for Updates and View menu with DevTools toggles', () => {
+  it('builds macOS app menu with Check for Updates, Settings, and View menu with DevTools toggles', () => {
+    const openSettings = vi.fn()
     const toggleMainDevTools = vi.fn()
     const toggleBrowserDevTools = vi.fn()
     const checkForUpdates = vi.fn()
     const template = createApplicationMenuTemplate(
-      { toggleMainDevTools, toggleBrowserDevTools, checkForUpdates },
+      {
+        openSettings,
+        toggleMainDevTools,
+        toggleBrowserDevTools,
+        checkForUpdates,
+      },
       'darwin',
       'Inbox',
     )
@@ -157,6 +282,11 @@ describe('createApplicationMenuTemplate', () => {
     expect(updateItem).toBeDefined()
     updateItem?.click?.(undefined as never, undefined, undefined as never)
     expect(checkForUpdates).toHaveBeenCalledTimes(1)
+
+    const settingsItem = appSubmenu.find(item => item.label === 'Settings…')
+    expect(settingsItem?.accelerator).toBe('CommandOrControl+,')
+    settingsItem?.click?.(undefined as never, undefined, undefined as never)
+    expect(openSettings).toHaveBeenCalledTimes(1)
 
     const viewMenu = template.find(item => item.label === 'View')
     expect(viewMenu).toBeDefined()
@@ -175,10 +305,12 @@ describe('createApplicationMenuTemplate', () => {
     expect(toggleBrowserDevTools).toHaveBeenCalledTimes(1)
   })
 
-  it('uses Control+Shift+I accelerators and puts Check for Updates in Help menu on Windows/Linux', () => {
+  it('uses Control+Shift+I accelerators and puts Settings in File menu and Check for Updates in Help menu on Windows/Linux', () => {
+    const openSettings = vi.fn()
     const checkForUpdates = vi.fn()
     const template = createApplicationMenuTemplate(
       {
+        openSettings,
         toggleMainDevTools: vi.fn(),
         toggleBrowserDevTools: vi.fn(),
         checkForUpdates,
@@ -186,7 +318,14 @@ describe('createApplicationMenuTemplate', () => {
       'linux',
     )
 
-    expect(template[0]?.role).toBe('fileMenu')
+    expect(template[0]?.label).toBe('File')
+    const fileSubmenu = template[0]!.submenu as MenuItemConstructorOptions[]
+    const settingsItem = fileSubmenu.find(item => item.label === 'Settings…')
+    expect(settingsItem?.accelerator).toBe('CommandOrControl+,')
+    settingsItem?.click?.(undefined as never, undefined, undefined as never)
+    expect(openSettings).toHaveBeenCalledTimes(1)
+    expect(fileSubmenu.some(item => item.role === 'quit')).toBe(true)
+
     const helpMenu = template.find(item => item.role === 'help')
     expect(helpMenu).toBeDefined()
     const helpSubmenu = helpMenu!.submenu as MenuItemConstructorOptions[]

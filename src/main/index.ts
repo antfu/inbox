@@ -41,6 +41,18 @@ function sendToRenderer(channel: string, payload?: unknown): void {
     wc.send(channel, payload)
 }
 
+function openSettings(): void {
+  const win = windowManager?.mainWindow
+  if (win && !win.isDestroyed()) {
+    if (win.isMinimized())
+      win.restore()
+    win.focus()
+    if (!win.webContents.isDestroyed() && !win.webContents.isFocused())
+      win.webContents.focus()
+  }
+  sendToRenderer(IPC_CHANNELS.eventOpenSettings)
+}
+
 function updateDockBadge(unreadCount: number): void {
   if (process.platform === 'darwin' && app.dock) {
     app.dock.setBadge(unreadCount > 0
@@ -63,6 +75,7 @@ function createWindow(database: AppDatabase, service: SyncService): WindowManage
       onThemeResolved: theme => sendToRenderer(IPC_CHANNELS.eventThemeResolved, theme),
       onTrafficLightsChanged: visible => sendToRenderer(IPC_CHANNELS.eventTrafficLightsChanged, visible),
       onShortcutMarkDone: () => sendToRenderer(IPC_CHANNELS.eventShortcutMarkDone),
+      onShortcutOpenSettings: () => openSettings(),
       onWindowFocus: () => {
         void service.syncOnFocus()
       },
@@ -203,15 +216,11 @@ async function bootstrap(): Promise<void> {
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(createApplicationMenuTemplate(
     {
+      openSettings: () => openSettings(),
       toggleMainDevTools: () => windowManager?.toggleMainDevTools(),
       toggleBrowserDevTools: () => windowManager?.toggleBrowserDevTools(),
       checkForUpdates: () => {
-        if (windowManager?.mainWindow && !windowManager.mainWindow.isDestroyed()) {
-          if (windowManager.mainWindow.isMinimized())
-            windowManager.mainWindow.restore()
-          windowManager.mainWindow.focus()
-        }
-        sendToRenderer(IPC_CHANNELS.eventOpenSettings)
+        openSettings()
         void updater.checkForUpdates({ manual: true })
       },
     },
